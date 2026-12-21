@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Holmbar</title><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#165E59"/><stop offset="1" stop-color="#061D1C"/></linearGradient>
+<linearGradient id="isle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFB84D"/><stop offset="1" stop-color="#FF7447"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#FFB84D" stop-opacity=".26"/><stop offset="1" stop-color="#FFB84D" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x="126.0" y="96.3" width="207.9" height="831.5" rx="103.9" fill="#F5EBD6"/>
+<rect x="690.2" y="96.3" width="207.9" height="831.5" rx="103.9" fill="#F5EBD6"/>
+<rect x="378.4" y="415.5" width="267.3" height="163.3" rx="81.7" fill="url(#isle)"/>
+<rect x="408.1" y="719.9" width="207.9" height="29.7" rx="14.8" fill="#F5EBD6" fill-opacity=".45"/>
+<rect x="452.6" y="809.0" width="118.8" height="29.7" rx="14.8" fill="#F5EBD6" fill-opacity=".45"/>
+</svg>

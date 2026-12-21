@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<title>Holmbar</title><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#165E59"/><stop offset="1" stop-color="#061D1C"/></linearGradient>
+<linearGradient id="isle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFB84D"/><stop offset="1" stop-color="#FF7447"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#FFB84D" stop-opacity=".26"/><stop offset="1" stop-color="#FFB84D" stop-opacity="0"/></radialGradient>
+</defs>
+<rect x="41.0" y="41.0" width="942.1" height="942.1" rx="207.3" fill="url(#bg)"/>
+<circle cx="512.0" cy="501.8" r="245.8" fill="url(#glow)"/>
+<rect x="245.8" y="225.3" width="143.4" height="573.4" rx="71.7" fill="#F5EBD6"/>
+<rect x="634.9" y="225.3" width="143.4" height="573.4" rx="71.7" fill="#F5EBD6"/>
+<rect x="419.8" y="445.4" width="184.3" height="112.6" rx="56.3" fill="url(#isle)"/>
+<rect x="440.3" y="655.4" width="143.4" height="20.5" rx="10.2" fill="#F5EBD6" fill-opacity=".45"/>
+<rect x="471.0" y="716.8" width="81.9" height="20.5" rx="10.2" fill="#F5EBD6" fill-opacity=".45"/>
+</svg>
