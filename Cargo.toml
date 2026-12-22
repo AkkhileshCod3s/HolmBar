@@ -1,6 +1,6 @@
 [package]
 name = "holmbar"
-version = "1.0.1"
+version = "1.0.2"
 authors = ["Akhilesh", "Rover1218"]
 description = "A light Dynamic-Island-style notch and dock for Windows 11"
 license = "MIT"
