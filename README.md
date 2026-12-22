@@ -386,8 +386,7 @@ Want to help? Thank you! Here is how it works:
 2. Open a pull request that names it (`Fixes #123`). It gets checked and tested.
 3. **Keep it small: one fix or one feature per pull request.** Small ones are
    checked and merged much sooner.
-4. Fill in the pull request template and follow
-   [CONTRIBUTING.md](CONTRIBUTING.md).
+4. Fill in the pull request template.
 
 ## Licence
 
