@@ -724,7 +724,6 @@ When several apps have music, the island shows this one	Si varias apps reproduce
 Which assistants the AI tab shows	Qué asistentes muestra la pestaña IA
 Pop up when Windows' banners are off	Mostrar avisos aunque Windows no muestre banners
 Turn off an app's banners in Windows to see it only here	Desactiva los banners de la app en Windows para ver sus avisos solo en la isla
-Support Holmbar	Apoyar Holmbar
 Start on the dock	Inicio en el dock
 Off: the Windows key still opens Start	Desactivado: la tecla Windows sigue abriendo Inicio
 Todo	Tareas

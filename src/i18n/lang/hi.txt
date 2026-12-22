@@ -724,7 +724,6 @@ When several apps have music, the island shows this one	कई ऐप में 
 Which assistants the AI tab shows	AI टैब कौन से असिस्टेंट दिखाता है
 Pop up when Windows' banners are off	Windows के बैनर बंद होने पर भी सूचनाएँ दिखाएँ
 Turn off an app's banners in Windows to see it only here	सूचनाएँ सिर्फ़ आइलैंड पर देखने के लिए Windows में उस ऐप के बैनर बंद करें
-Support Holmbar	Holmbar का समर्थन करें
 Start on the dock	डॉक पर Start
 Off: the Windows key still opens Start	बंद: Windows कुंजी से Start अब भी खुलता है
 Todo	कार्य सूची

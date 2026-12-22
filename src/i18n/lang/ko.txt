@@ -724,7 +724,6 @@ When several apps have music, the island shows this one	여러 앱에서 음악�
 Which assistants the AI tab shows	AI 탭에 표시할 어시스턴트
 Pop up when Windows' banners are off	Windows 알림 배너를 꺼도 팝업 표시
 Turn off an app's banners in Windows to see it only here	아일랜드에서만 알림을 보려면 Windows에서 해당 앱의 알림 배너를 끄세요
-Support Holmbar	Holmbar 후원하기
 Start on the dock	독에 시작 단추
 Off: the Windows key still opens Start	끄기: Windows 키로 계속 시작을 열 수 있습니다
 Todo	할 일

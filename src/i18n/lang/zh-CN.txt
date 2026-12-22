@@ -724,7 +724,6 @@ When several apps have music, the island shows this one	多个应用同时播放
 Which assistants the AI tab shows	AI 标签页显示哪些助手
 Pop up when Windows' banners are off	关闭 Windows 通知横幅后仍弹出提醒
 Turn off an app's banners in Windows to see it only here	在 Windows 中关闭该应用的通知横幅，即可只在灵动岛查看提醒
-Support Holmbar	支持 Holmbar
 Start on the dock	在程序坞上显示“开始”
 Off: the Windows key still opens Start	关闭：仍可用 Windows 键打开“开始”
 Todo	待办

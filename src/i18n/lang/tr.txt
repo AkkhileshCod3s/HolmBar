@@ -724,7 +724,6 @@ Pop up when Windows' banners are off	Windows bildirim bantları kapalıyken de g
 Turn off an app's banners in Windows to see it only here	Bildirimleri yalnızca burada görmek için uygulamanın bildirim bantlarını Windows’ta kapatın
 Search on the dock	Görev çubuğunda arama
 Opens Windows' search	Windows aramasını açar
-Support Holmbar	Holmbar'ü destekle
 Start on the dock	Dock'ta Başlat
 Off: the Windows key still opens Start	Kapalı: Windows tuşu Başlat'ı yine açar
 Todo	Yapılacaklar

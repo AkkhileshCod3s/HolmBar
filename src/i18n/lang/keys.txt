@@ -534,7 +534,6 @@ Sticky keys aren't available
 Stopped; the rest wasn't converted
 Storage
 Sunset
-Support Holmbar
 Synced lyrics
 Tabs
 Task Manager

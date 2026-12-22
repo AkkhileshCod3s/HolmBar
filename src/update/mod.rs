@@ -21,8 +21,6 @@ use crate::window::tray::TrayCommand;
 use offer::{Found, Offer};
 
 pub const PAGE: &str = "https://github.com/AkkhileshCod3s/Holmbar";
-/// Where people can support the project with a coffee or a monthly amount.
-pub const SPONSOR: &str = "https://github.com/sponsors/Rover1218";
 /// Where the newest release keeps its files. Set while building to try
 /// updates without GitHub.
 const FEED: &str = match option_env!("HOLMBAR_FEED") {
