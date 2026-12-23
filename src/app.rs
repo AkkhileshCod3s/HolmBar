@@ -151,6 +151,14 @@ pub struct App {
     window_rect: RectI,
     /// Where the island is heading (physical px).
     target_rect: RectI,
+    /// Dynamically measured body size (DIPs) for the active `SizeClass::Popup`.
+    popup_size_dip: Option<(f32, f32)>,
+    /// Current vertical scroll offset (DIPs) for an overflowing popup.
+    popup_scroll: f32,
+    /// Maximum vertical scroll offset (DIPs) for the active popup.
+    popup_max_scroll: f32,
+    /// Tracks whether `content_surface` was temporarily enlarged for a tall popup.
+    popup_surface_grown: bool,
     /// Where the island may sit: the screen less any bar along its top.
     area: RectI,
     /// The strip Windows keeps free for the island, when it does (#28).
@@ -207,6 +215,8 @@ pub struct App {
     bluetooth: Option<BluetoothWatch>,
     /// Wi-Fi networks joined and left, while their popup is on (#74).
     wifi: Option<WifiWatch>,
+    /// The voice worker, alive while `[voice] enabled`.
+    voice: Option<crate::voice::engine::VoiceWatch>,
     /// Holds the volume keys so only the notch shows the volume popup.
     volume_keys: Option<VolumeKeys>,
     /// Opened from the dock: stays open until this tick (ms) or until the
@@ -416,6 +426,15 @@ fn app_of_popup(popup: Option<&PopupKind>) -> Option<&str> {
     }
 }
 
+/// The Windows settings page a click on `popup` opens: voice trouble's, when
+/// it carries one.
+fn settings_of_popup(popup: Option<&PopupKind>) -> Option<&str> {
+    match popup {
+        Some(PopupKind::Voice { link: Some(uri), .. }) => Some(uri),
+        _ => None,
+    }
+}
+
 fn panel_ids(cfg: &Config) -> Vec<PanelId> {
     // The dock's battery opens Windows' quick settings instead.
     let windows_quick = cfg.taskbar.enabled && cfg.taskbar.battery == crate::config::BatteryOpens::Windows;
@@ -483,6 +502,10 @@ impl App {
             dwell: HoverDwell::default(),
             window_rect: RectI::default(),
             target_rect: RectI::default(),
+            popup_size_dip: None,
+            popup_scroll: 0.0,
+            popup_max_scroll: 0.0,
+            popup_surface_grown: false,
             area: RectI::default(),
             reserved: None,
             paused: false,
@@ -516,6 +539,7 @@ impl App {
             audio: None,
             bluetooth: None,
             wifi: None,
+            voice: None,
             volume_keys: None,
             held_until: None,
             brightness: None,
@@ -610,6 +634,23 @@ impl App {
         } else {
             self.volume_keys = None;
         }
+        // Off drops the watch, whose Drop stops the thread and frees the mic.
+        // A change to the self-test settings also needs a fresh worker.
+        let v = &self.cfg.current.voice;
+        log::debug(&format!("voice: config enabled={}", v.enabled));
+        let paths = crate::voice::sherpa::SherpaPaths {
+            sherpa_dir: v.sherpa_dir.clone(),
+            kws_model_dir: v.kws_model_dir.clone(),
+            asr_model_dir: v.asr_model_dir.clone(),
+            vad_model_path: v.vad_model_path.clone(),
+            tts_model_dir: v.tts_model_dir.clone(),
+        };
+        let want = (v.debug, v.wake_confidence == crate::config::WakeConfidence::Low);
+        if v.enabled && self.voice.as_ref().is_none_or(|w| !w.is_alive() || w.tuning() != (want.0, want.1, &paths)) {
+            self.voice = Some(crate::voice::engine::VoiceWatch::start(self.tx.clone(), v.debug, want.1, paths));
+        } else if !v.enabled && self.voice.is_some() {
+            self.voice = None;
+        }
         self.update_volume_keys();
         self.update_daily();
         update::sync(self.cfg.current.general.updates, &self.tx);
@@ -630,6 +671,7 @@ impl App {
             let key = match job {
                 Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
+                Job::Voice if self.cfg.current.voice.enabled => self.cfg.current.voice.hotkey,
                 _ => Default::default(),
             };
             if !self.hotkeys.set(hwnd, job, key) {
@@ -793,6 +835,7 @@ impl App {
         if k.doubles_windows() {
             popup::osd::keep_away(dur.max(OSD_AWAY_MS));
         }
+        self.popup_scroll = 0.0;
         self.popups.push(k, Self::now_ms(), dur);
         self.show_current_popup();
     }
@@ -808,17 +851,21 @@ impl App {
     /// none is left, returns to the closed island (or opens it if hovered).
     fn show_current_popup(&mut self) {
         let now = Self::now_ms();
-        let current = self.popups.current(now);
-        // A notification can be clicked to open its app; the rest let
-        // clicks through to what is under them.
-        let clickable = app_of_popup(current).is_some();
-        let showing = current.map(PopupKind::size);
-        if self.size != SizeClass::Expanded {
-            overlay::set_click_through(self.hwnd(), !clickable);
-        }
+        let current = self.popups.current(now).cloned();
+        let showing = current.as_ref().map(PopupKind::size);
         let Some(size) = showing else {
             unsafe {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
+            }
+            self.popup_size_dip = None;
+            self.popup_scroll = 0.0;
+            self.popup_max_scroll = 0.0;
+            if self.popup_surface_grown {
+                self.popup_surface_grown = false;
+                let _ = self.resize_content();
+            }
+            if self.size != SizeClass::Expanded {
+                overlay::set_click_through(self.hwnd(), true);
             }
             if self.size.is_popup() {
                 if self.cursor_inside() {
@@ -829,6 +876,53 @@ impl App {
             }
             return;
         };
+        // Measure the active popup from real rendered DirectWrite metrics so the
+        // notch grows/shrinks horizontally and vertically to fit the full message
+        // without exceeding the monitor boundaries.
+        let mut next_max_scroll = 0.0f32;
+        let next_popup_size = if size == SizeClass::Popup {
+            current.as_ref().map(|k| {
+                let area = self.island_area();
+                let scale = self.monitor.scale;
+                let sh = crate::layout::shoulder_dip(&self.cfg.current.island, size);
+                let (exp_w, _) = island_size_dip(&self.cfg.current.island, SizeClass::Expanded);
+                let screen_max_w = (area.width() as f32 / scale - 24.0 - 2.0 * sh).max(380.0);
+                let max_body_w = screen_max_w.min(exp_w.max(680.0) - 2.0 * sh).max(380.0);
+                let max_body_h = (area.height() as f32 / scale * 0.65).max(180.0);
+                let (bw, bh, content_h) = popup::measure_layout(&self.dev.dwrite, &self.text, k, max_body_w, max_body_h);
+                next_max_scroll = (content_h - bh).max(0.0);
+                (bw + 2.0 * sh, bh)
+            })
+        } else {
+            None
+        };
+        // A notification can be clicked to open its app, voice trouble to open
+        // its settings page, and an overflowing popup receives wheel scroll.
+        let clickable = app_of_popup(current.as_ref()).is_some()
+            || settings_of_popup(current.as_ref()).is_some()
+            || next_max_scroll > 1.0;
+        if self.size != SizeClass::Expanded {
+            overlay::set_click_through(self.hwnd(), !clickable);
+        }
+        let size_changed = self.size != size || self.popup_size_dip != next_popup_size;
+        self.popup_size_dip = next_popup_size;
+        self.popup_max_scroll = next_max_scroll;
+        self.popup_scroll = self.popup_scroll.clamp(0.0, self.popup_max_scroll);
+        // Enlarge the Direct2D content surface if a tall/wide popup exceeds Expanded size
+        // so Direct2D never clips the bottom of a long AI response.
+        if let Some((pw, ph)) = next_popup_size {
+            let (ew, eh) = island_size_dip(&self.cfg.current.island, SizeClass::Expanded);
+            let need_grow = pw > ew || ph > eh;
+            if need_grow {
+                let s = self.monitor.scale;
+                if self.visual.resize_content(&self.dev, (pw.max(ew) * s).ceil(), (ph.max(eh) * s).ceil()).is_ok() {
+                    self.popup_surface_grown = true;
+                }
+            } else if self.popup_surface_grown {
+                self.popup_surface_grown = false;
+                let _ = self.resize_content();
+            }
+        }
         if self.size != size {
             let _ = self.visual.set_content_opacity(0.0);
             let _ = self.visual.set_bars(None);
@@ -841,6 +935,14 @@ impl App {
             }
             self.redraw();
             let _ = self.visual.fade_content(1.0, FADE_IN_MS, FADE_IN_DELAY_MS);
+        } else if size_changed {
+            // Already in popup state, but message dimensions changed: smoothly
+            // animate width and height together without re-fading the content out.
+            if let Err(e) = self.place(size, true) {
+                log::debug(&format!("popup resize failed: {e}"));
+                return;
+            }
+            self.redraw();
         } else {
             self.redraw();
         }
@@ -912,11 +1014,20 @@ impl App {
         let island = &self.cfg.current.island;
         let scale = self.monitor.scale;
         let area = self.island_area();
-        let target = island_rect(area, scale, island, size);
+        let target = if size == SizeClass::Popup {
+            if let Some((pw, ph)) = self.popup_size_dip {
+                crate::layout::sized_rect(area, scale, island, size, pw, ph)
+            } else {
+                island_rect(area, scale, island, size)
+            }
+        } else {
+            island_rect(area, scale, island, size)
+        };
         let (radius, hang, shoulder) = shape_of(island, size, scale);
         let seen = !unseen(size, self.is_live(), island.idle);
         let tsize = Vector2 { x: target.width() as f32, y: target.height() as f32 };
-        let frame = frame_rect(area, scale, island);
+        let base_frame = frame_rect(area, scale, island);
+        let frame = if size == SizeClass::Popup { base_frame.union(&target) } else { base_frame };
         let moved = self.window_rect != frame;
         if moved {
             self.move_window(frame)?;
@@ -997,7 +1108,11 @@ impl App {
     /// Redraws the content surface for the current state.
     fn redraw(&mut self) {
         let theme = self.cfg.current.active_theme().clone();
-        let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
+        let (cw, ch) = if self.size == SizeClass::Popup {
+            self.popup_size_dip.unwrap_or_else(|| island_size_dip(&self.cfg.current.island, self.size))
+        } else {
+            island_size_dip(&self.cfg.current.island, self.size)
+        };
         // Draw inside the body: a hanging notch's shoulders take the outer columns.
         let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
         let full = RectF { x: sh, y: 0.0, w: cw - 2.0 * sh, h: ch };
@@ -1038,7 +1153,7 @@ impl App {
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
-                        popup::draw(p, full, k);
+                        popup::draw_scrolled(p, full, k, self.popup_scroll);
                     }
                 }
                 SizeClass::Collapsed | SizeClass::Music if live.is_some() => {
@@ -1184,7 +1299,11 @@ impl App {
         if self.size != SizeClass::Expanded {
             self.hover.set_pointer(None);
         }
-        let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
+        let (cw, ch) = if self.size == SizeClass::Popup {
+            self.popup_size_dip.unwrap_or_else(|| island_size_dip(&self.cfg.current.island, self.size))
+        } else {
+            island_size_dip(&self.cfg.current.island, self.size)
+        };
         self.hover.set_area(RectF { x: 0.0, y: 0.0, w: cw, h: ch });
         if !self.hover.sync(&self.hits) {
             return;
@@ -1545,9 +1664,22 @@ impl App {
                 log::debug(&format!("config.toml: {e}"));
                 self.push_popup(PopupKind::Error(e.to_string()));
             }
+            AppEvent::Voice(n) => {
+                let k = match n {
+                    crate::voice::News::Listening => PopupKind::Voice { text: tr("Listening…").into(), hold: true, link: None },
+                    crate::voice::News::Said { text, hold } => PopupKind::Voice { text, hold, link: None },
+                    // Parked on trouble: the sentence stays until the key or a
+                    // new round replaces it; a click opens the settings page.
+                    crate::voice::News::Trouble(t) => PopupKind::Voice { text: t.text, hold: true, link: Some(t.settings.into()) },
+                };
+                self.push_popup(k);
+            }
             AppEvent::AudioDeviceChanged => {
                 if let Some(a) = &mut self.audio {
                     a.rebind();
+                }
+                if let Some(v) = &self.voice {
+                    v.audio_changed();
                 }
             }
             AppEvent::Volume { level, muted, popup: true } if self.cfg.current.popups.volume => {
@@ -2246,6 +2378,29 @@ impl App {
                 match Job::from_id(wparam.0) {
                     Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
                     Some(Job::Screenshot) => self.take_shot(false),
+                    Some(Job::Voice) => {
+                        if let Some(v) = &self.voice {
+                            if !v.command() && self.cfg.current.voice.enabled {
+                                log::debug("voice: restarting stopped worker on hotkey");
+                                let vcfg = &self.cfg.current.voice;
+                                let paths = crate::voice::sherpa::SherpaPaths {
+                                    sherpa_dir: vcfg.sherpa_dir.clone(),
+                                    kws_model_dir: vcfg.kws_model_dir.clone(),
+                                    asr_model_dir: vcfg.asr_model_dir.clone(),
+                                    vad_model_path: vcfg.vad_model_path.clone(),
+                                    tts_model_dir: vcfg.tts_model_dir.clone(),
+                                };
+                                let fresh = crate::voice::engine::VoiceWatch::start(
+                                    self.tx.clone(),
+                                    vcfg.debug,
+                                    vcfg.wake_confidence == crate::config::WakeConfidence::Low,
+                                    paths,
+                                );
+                                let _ = fresh.command();
+                                self.voice = Some(fresh);
+                            }
+                        }
+                    }
                     _ => {}
                 }
                 Some(LRESULT(0))
@@ -2263,6 +2418,18 @@ impl App {
             // to tab anywhere on the island: right is the next one.
             WM_MOUSEHWHEEL if self.size == SizeClass::Expanded => {
                 self.turn_tabs(((wparam.0 >> 16) & 0xFFFF) as i16 as i32);
+                Some(LRESULT(0))
+            }
+            WM_MOUSEWHEEL if self.size == SizeClass::Popup && self.popup_max_scroll > 0.0 => {
+                let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as i32;
+                let step = -(delta as f32) / 120.0 * 48.0;
+                self.popup_scroll = (self.popup_scroll + step).clamp(0.0, self.popup_max_scroll);
+                self.popups.extend(Self::now_ms(), 30_000);
+                self.redraw();
+                // Keep the popup visible while the user is actively scrolling to read.
+                unsafe {
+                    SetTimer(Some(self.hwnd()), TIMER_POPUP, 30_000, None);
+                }
                 Some(LRESULT(0))
             }
             WM_MOUSEWHEEL if self.size == SizeClass::Expanded => {
@@ -2411,15 +2578,22 @@ impl App {
                 Some(LRESULT(1))
             }
             WM_LBUTTONUP if self.size.is_popup() => {
-                if let Some(id) = app_of_popup(self.popups.current(Self::now_ms())).map(str::to_owned) {
+                let current = self.popups.current(Self::now_ms());
+                let app = app_of_popup(current).map(str::to_owned);
+                let settings = settings_of_popup(current).map(str::to_owned);
+                if let Some(id) = &app {
                     // Checked and opened as a shell item, never as a command line.
-                    crate::taskbar::pins::launch_app(&id);
+                    crate::taskbar::pins::launch_app(id);
+                } else if let Some(uri) = &settings {
+                    crate::controls::system::open(uri);
+                }
+                if app.is_some() || settings.is_some() {
                     self.waiting.extend(self.popups.clear());
                     unsafe {
                         let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
                     }
                     overlay::set_click_through(self.hwnd(), true);
-                    // The app is coming: the island doesn't open under the pointer.
+                    // The page or app is coming: the island doesn't open under the pointer.
                     self.dwell.block_until_leave();
                     self.close_popup();
                 }
@@ -2815,6 +2989,17 @@ mod tests {
         assert_eq!(app_of_popup(Some(&notice(""))), None, "nothing known to open");
         assert_eq!(app_of_popup(Some(&PopupKind::Error("x".into()))), None);
         assert_eq!(app_of_popup(None), None);
+    }
+
+    #[test]
+    fn a_click_on_voice_trouble_opens_its_settings_page() {
+        let trouble = PopupKind::Voice { text: "x".into(), hold: true, link: Some("ms-settings:privacy-microphone".into()) };
+        assert_eq!(settings_of_popup(Some(&trouble)), Some("ms-settings:privacy-microphone"));
+        assert_eq!(app_of_popup(Some(&trouble)), None, "a settings page is not an app");
+        let plain = PopupKind::Voice { text: "Listening…".into(), hold: true, link: None };
+        assert_eq!(settings_of_popup(Some(&plain)), None);
+        assert_eq!(settings_of_popup(Some(&notice("a.b"))), None);
+        assert_eq!(settings_of_popup(None), None);
     }
 
     #[test]

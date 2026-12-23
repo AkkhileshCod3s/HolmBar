@@ -761,3 +761,37 @@ The provider couldn't answer that request. Check the model name.	The provider co
 The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 Add a web address for the custom provider.	Add a web address for the custom provider.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Permite que las aplicaciones de escritorio usen el micrófono en Configuración de Windows, Privacidad y seguridad, Micrófono.
+Closing {}	Cerrando {}
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+Espacio
+I didn't catch that	No te he entendido
+Install a Windows speech language.	Instala un idioma de voz de Windows.
+Listening…	Escuchando…
+No microphone found.	No se encontró ningún micrófono.
+Opening {}	Abriendo {}
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	Di «Holmbar» y después «abre <app>»; la voz se comprueba solo en este PC
+Skips the wake word and listens for one command	Omite la palabra de activación y escucha un comando
+Turn on Speech in Windows Settings, Privacy and security.	Activa Voz en Configuración de Windows, Privacidad y seguridad.
+Voice control	Control por voz
+Voice key	Tecla de voz
+Which one? {}	¿Cuál? {}
+Voice is on	Voz activada
+Hotkey pressed	Tecla pulsada
+heard nothing	no se oyó nada
+Heard: {} ({})	Oído: {} ({})
+High	Alto
+Medium	Medio
+Low	Bajo
+Rejected	Rechazado
+{} (HRESULT {})	{} (HRESULT {})
+Speech recognition couldn't start.	El reconocimiento de voz no pudo iniciarse.
+Allow Holmbar to use the microphone in Windows Settings.	Permite que Holmbar use el micrófono en la Configuración de Windows.
+Allow apps to use the microphone in Windows Settings.	Permite que las aplicaciones usen el micrófono en la Configuración de Windows.
+Click to open Settings	Haz clic para abrir Configuración
+
+Application not found. Please check the application name or install it first.	Aplicación no encontrada. Comprueba el nombre de la aplicación o instálala primero.
+Processing command	Procesando comando
+Recovering microphone…	Recuperando micrófono…
+This application is not currently running.	Esta aplicación no se está ejecutando actualmente.
+Wake word detected	Palabra de activación detectada

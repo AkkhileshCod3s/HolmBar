@@ -405,6 +405,18 @@ The Chat view itself is in `src/ai/panel.rs` (`View::Chat`), and its Settings
 page is `src/settings/ai_providers.rs`. Chat history is kept in memory only and
 cleared on reset or when the tab closes.
 
+## Voice control
+
+`src/voice/` hears "Holmbar" (or the `[voice] hotkey`, Ctrl+Alt+H) and runs one
+spoken "open/close <app>" through Windows' own speech recogniser with list
+constraints only: on-PC, nothing online, nothing said or no app name logged, no
+audio kept. `engine.rs` is the worker thread (`VoiceWatch`), which never touches
+the UI and answers with `AppEvent::Voice(..)`; its words show as the
+`PopupKind::Voice` popup. `state.rs` is the pure phase machine (wake → listen →
+choose → show) with the debounce; `commands.rs` and `apps.rs` hold the pure
+parsing and the app lists/acts. `[voice] enabled` off stops the thread and frees
+the microphone.
+
 ## Where it stands
 
 The owner's list of features is complete as of 1.1.3. They asked for no further

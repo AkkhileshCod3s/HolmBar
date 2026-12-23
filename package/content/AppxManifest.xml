@@ -8,7 +8,7 @@
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 uap10 rescap">
-  <Identity Name="Holmbar.Personal" Publisher="CN=Holmbar Dev" Version="1.0.2.0" ProcessorArchitecture="x64" />
+  <Identity Name="Holmbar.Personal" Publisher="CN=Holmbar Dev" Version="1.0.3.0" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Holmbar</DisplayName>
     <PublisherDisplayName>Holmbar Dev</PublisherDisplayName>
@@ -25,6 +25,7 @@
     <rescap:Capability Name="runFullTrust" />
     <rescap:Capability Name="unvirtualizedResources" />
     <uap3:Capability Name="userNotificationListener" />
+    <DeviceCapability Name="microphone" />
   </Capabilities>
   <Applications>
     <Application Id="Holmbar" Executable="holmbar.exe"

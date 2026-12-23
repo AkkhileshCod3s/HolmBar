@@ -869,6 +869,54 @@ impl Default for ScreenshotsCfg {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum WakeConfidence {
+    #[default]
+    Medium,
+    Low,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct VoiceCfg {
+    /// "Holmbar, open <app>" and the voice key. Off by default: it uses the
+    /// microphone while on, and nothing is saved or sent anywhere.
+    pub enabled: bool,
+    /// Starts listening straight away, without the wake word.
+    pub hotkey: Hotkey,
+    /// Self-test: short island messages for each voice step. Never logged.
+    pub debug: bool,
+    /// How sure the wake word must be; "low" also takes Low, for testing.
+    pub wake_confidence: WakeConfidence,
+    /// Optional folder holding `sherpa-onnx-c-api.dll` (default: `data\voice`).
+    pub sherpa_dir: String,
+    /// Optional folder holding KWS model files (default: `<sherpa_dir>\kws`).
+    pub kws_model_dir: String,
+    /// Optional folder holding streaming ASR model files (default: `<sherpa_dir>\asr`).
+    pub asr_model_dir: String,
+    /// Optional path to `silero_vad.onnx` (default: `<sherpa_dir>\silero_vad.onnx`).
+    pub vad_model_path: String,
+    /// Optional folder holding future TTS model files (default: `<sherpa_dir>\tts`).
+    pub tts_model_dir: String,
+}
+
+impl Default for VoiceCfg {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            hotkey: Hotkey::parse("ctrl+alt+h").unwrap_or_default(),
+            debug: false,
+            wake_confidence: WakeConfidence::Medium,
+            sherpa_dir: String::new(),
+            kws_model_dir: String::new(),
+            asr_model_dir: String::new(),
+            vad_model_path: String::new(),
+            tts_model_dir: String::new(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
@@ -892,6 +940,7 @@ pub struct Config {
     pub search: SearchCfg,
     pub preview: PreviewCfg,
     pub screenshots: ScreenshotsCfg,
+    pub voice: VoiceCfg,
     pub ai: AiCfg,
 }
 
@@ -916,6 +965,7 @@ impl Default for Config {
             search: SearchCfg::default(),
             preview: PreviewCfg::default(),
             screenshots: ScreenshotsCfg::default(),
+            voice: VoiceCfg::default(),
             ai: AiCfg::default(),
         };
         c.add_builtin_themes();
@@ -1324,5 +1374,17 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
         assert_eq!(parse("[island]\nclock_size = 135").unwrap().island.clock_scale(), 1.35);
         assert_eq!(parse("[island]\nclock_size = 50").unwrap().island.clock_scale(), 1.0);
         assert_eq!(parse("[island]\nclock_size = 250").unwrap().island.clock_scale(), 1.5);
+    }
+
+    #[test]
+    fn the_voice_self_test_is_off_until_chosen() {
+        let def = parse("").unwrap().voice;
+        assert!(!def.debug);
+        assert_eq!(def.wake_confidence, WakeConfidence::Medium);
+        let on = parse("[voice]\nenabled = true\ndebug = true\nwake_confidence = \"low\"").unwrap().voice;
+        assert!(on.enabled && on.debug);
+        assert_eq!(on.wake_confidence, WakeConfidence::Low);
+        // An unknown confidence must not throw away the whole config.
+        assert!(parse("[voice]\nwake_confidence = \"nonsense\"").is_err());
     }
 }

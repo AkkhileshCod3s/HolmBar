@@ -1,0 +1,636 @@
+//! Pure functions for matching wake words, parsing spoken commands, and finding app names.
+
+/// Phrases accepted as the wake word, including common speech-recogniser mishearings.
+/// The made-up name is hard for Windows to score, so real-word sound-alikes
+/// ("home bar", "hold bar") are included for it to match against.
+pub const WAKE_WORDS: &[&str] = &[
+    "holmbar", "holm bar", "home bar", "hold bar", "homebar",
+    "hey holmbar", "hey holm bar", "hey home bar", "hey hold bar",
+    "ok holmbar", "ok home bar", "ok hold bar",
+    "hello holmbar", "hello home bar", "hello hold bar",
+];
+
+const OPEN_VERBS: &[&str] = &["open", "launch", "start", "run"];
+const CLOSE_VERBS: &[&str] = &["close", "quit", "exit", "stop"];
+const OPEN_PHRASES: &[&str] = &["open up", "start up", "launch up", "bring up", "fire up", "boot up"];
+const CLOSE_PHRASES: &[&str] = &["shut down", "close out", "exit out of", "exit out", "turn off"];
+const FILLER_WORDS: &[&str] = &["please", "the", "app", "application", "program", "my", "me", "now"];
+const LEADING_NOISE: &[&str] = &[
+    "i want you to",
+    "i would like to",
+    "could you please",
+    "would you please",
+    "can you please",
+    "will you please",
+    "i want to",
+    "i need to",
+    "could you",
+    "would you",
+    "can you",
+    "will you",
+    "kindly",
+    "please",
+    "hey",
+    "hello",
+    "hi",
+    "okay",
+    "ok",
+    "um",
+    "uh",
+    "er",
+    "ah",
+];
+/// Words inside a target phrase that indicate a general AI / coding question
+/// rather than a request to open or close a Windows application.
+const NON_APP_HINTS: &[&str] = &[
+    "python",
+    "javascript",
+    "java",
+    "cpp",
+    "rust",
+    "program",
+    "script",
+    "code to",
+    "algorithm",
+    "function",
+    "explain",
+    "explaining",
+    "how to",
+    "what is",
+    "why",
+    "example",
+    "equation",
+    "question",
+    "sentence",
+    "story",
+    "essay",
+    "poem",
+    "joke",
+    "timer",
+    "alarm",
+    "reminder",
+    "weather",
+    "news",
+];
+
+/// A minimum score keeps weak single-token accidents from matching unrelated apps.
+const MIN_SCORE: u32 = 200;
+
+/// What the user asked to do with a named app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    Open(String),
+    Close(String),
+}
+
+/// The outcome of matching a spoken app name against the available names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Match {
+    Found(usize),
+    Ambiguous(Vec<usize>),
+    NotFound,
+}
+
+/// Lowercases text and turns punctuation and runs of whitespace into single spaces.
+pub fn normalise(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut last_space = true;
+    for c in text.chars() {
+        if c.is_alphanumeric() {
+            for lc in c.to_lowercase() {
+                out.push(lc);
+            }
+            last_space = false;
+        } else if !last_space {
+            out.push(' ');
+            last_space = true;
+        }
+    }
+    if out.ends_with(' ') {
+        out.pop();
+    }
+    out
+}
+
+/// True if `norm` equals `phrase` or starts with `phrase` on a word boundary.
+fn starts_with_phrase<'a>(norm: &'a str, phrase: &str) -> Option<&'a str> {
+    if norm == phrase {
+        Some("")
+    } else {
+        norm.strip_prefix(phrase)
+            .and_then(|rest| rest.strip_prefix(' '))
+    }
+}
+
+/// True when the normalised text is one of `WAKE_WORDS` or begins with one.
+pub fn is_wake(text: &str) -> bool {
+    let norm = normalise(text);
+    WAKE_WORDS
+        .iter()
+        .any(|wake| starts_with_phrase(&norm, wake).is_some())
+}
+
+/// Strips leading wake words and filler words so the command verb sits at the front.
+fn strip_leading_noise(mut rest: &str) -> &str {
+    loop {
+        let mut changed = false;
+        for wake in WAKE_WORDS {
+            if let Some(after) = starts_with_phrase(rest, wake) {
+                rest = after;
+                changed = true;
+                break;
+            }
+        }
+        if !changed {
+            for phrase in LEADING_NOISE {
+                if let Some(after) = starts_with_phrase(rest, phrase) {
+                    rest = after;
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if !changed {
+            for word in FILLER_WORDS {
+                if let Some(after) = starts_with_phrase(rest, word) {
+                    rest = after;
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    rest
+}
+
+/// Removes filler words from the target name while preserving word order.
+fn clean_target(rest: &str) -> String {
+    let trimmed = rest
+        .strip_suffix(" for me")
+        .or_else(|| rest.strip_suffix(" right now"))
+        .or_else(|| rest.strip_suffix(" please"))
+        .unwrap_or(rest);
+    trimmed
+        .split(' ')
+        .filter(|w| !w.is_empty() && !FILLER_WORDS.contains(w))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// True when `target` looks like a question or coding request instead of an app name.
+fn looks_like_non_app_request(target: &str) -> bool {
+    if target.split(' ').count() > 5 {
+        return true;
+    }
+    // Single-word targets are almost always app names (e.g. "open chrome").
+    if !target.contains(' ') {
+        return false;
+    }
+    NON_APP_HINTS
+        .iter()
+        .any(|hint| target == *hint || target.contains(hint))
+}
+
+/// Parses a spoken phrase into an open or close command, or `None` if unrecognised.
+pub fn parse(text: &str) -> Option<Command> {
+    let norm = normalise(text);
+    let rest = strip_leading_noise(&norm);
+    if rest.is_empty() {
+        return None;
+    }
+    let (is_open, raw_target) = if let Some(t) = OPEN_PHRASES.iter().find_map(|p| starts_with_phrase(rest, p)) {
+        (true, t)
+    } else if let Some(t) = CLOSE_PHRASES.iter().find_map(|p| starts_with_phrase(rest, p)) {
+        (false, t)
+    } else {
+        let (verb, t) = rest.split_once(' ')?;
+        if OPEN_VERBS.contains(&verb) {
+            (true, t)
+        } else if CLOSE_VERBS.contains(&verb) {
+            (false, t)
+        } else {
+            return None;
+        }
+    };
+    let target = clean_target(raw_target);
+    if target.is_empty() || looks_like_non_app_request(&target) {
+        return None;
+    }
+    if is_open {
+        Some(Command::Open(target))
+    } else {
+        Some(Command::Close(target))
+    }
+}
+
+/// True when `haystack` contains `needle` aligned to word boundaries.
+fn contains_whole_phrase(haystack: &str, needle: &str) -> bool {
+    let h_bytes = haystack.as_bytes();
+    let n_len = needle.len();
+    let mut from = 0;
+    while let Some(pos) = haystack[from..].find(needle) {
+        let start = from + pos;
+        let end = start + n_len;
+        let left_ok = start == 0 || h_bytes[start - 1] == b' ';
+        let right_ok = end == h_bytes.len() || h_bytes[end] == b' ';
+        if left_ok && right_ok {
+            return true;
+        }
+        from = start + 1;
+        if from >= haystack.len() {
+            break;
+        }
+    }
+    false
+}
+
+/// Scores how well a normalised query matches a normalised candidate name.
+fn score_match(query: &str, name: &str) -> u32 {
+    if query.is_empty() || name.is_empty() {
+        return 0;
+    }
+    if name == query {
+        return 1000;
+    }
+    if starts_with_phrase(name, query).is_some() {
+        return 900;
+    }
+    if name.starts_with(query) {
+        return 800;
+    }
+    if contains_whole_phrase(name, query) {
+        return 750;
+    }
+    if name.contains(query) {
+        return 600;
+    }
+    let query_tokens: Vec<&str> = query.split(' ').collect();
+    let name_tokens: Vec<&str> = name.split(' ').collect();
+    let overlap = query_tokens
+        .iter()
+        .filter(|t| name_tokens.contains(t))
+        .count() as u32;
+    if overlap == 0 {
+        0
+    } else {
+        overlap * 400 / query_tokens.len() as u32
+    }
+}
+
+/// Common spoken aliases mapped to the normalised app name Windows lists.
+const APP_ALIASES: &[(&str, &str)] = &[
+    // Browsers
+    ("chrome", "google chrome"),
+    ("google chrome", "google chrome"),
+    ("edge", "microsoft edge"),
+    ("ms edge", "microsoft edge"),
+    ("firefox", "mozilla firefox"),
+    ("mozilla", "mozilla firefox"),
+    ("brave", "brave"),
+    ("brave browser", "brave"),
+    ("opera", "opera"),
+    // Editors & Dev Tools
+    ("vscode", "visual studio code"),
+    ("vs code", "visual studio code"),
+    ("code", "visual studio code"),
+    ("visual studio code", "visual studio code"),
+    ("vs", "visual studio"),
+    ("notepad plus plus", "notepad++"),
+    ("notepadpp", "notepad++"),
+    ("sublime", "sublime text"),
+    ("intellij", "intellij idea"),
+    ("pycharm", "pycharm"),
+    ("android studio", "android studio"),
+    ("windows terminal", "terminal"),
+    ("wt", "terminal"),
+    ("cmd", "command prompt"),
+    ("command line", "command prompt"),
+    ("ps", "powershell"),
+    ("power shell", "powershell"),
+    // Microsoft Office & Productivity
+    ("word", "microsoft word"),
+    ("ms word", "microsoft word"),
+    ("excel", "microsoft excel"),
+    ("ms excel", "microsoft excel"),
+    ("powerpoint", "microsoft powerpoint"),
+    ("power point", "microsoft powerpoint"),
+    ("ms powerpoint", "microsoft powerpoint"),
+    ("ppt", "microsoft powerpoint"),
+    ("outlook", "microsoft outlook"),
+    ("onenote", "microsoft onenote"),
+    ("one note", "microsoft onenote"),
+    ("teams", "microsoft teams"),
+    ("ms teams", "microsoft teams"),
+    ("adobe reader", "adobe acrobat"),
+    ("acrobat", "adobe acrobat"),
+    // Communication & Media
+    ("whats app", "whatsapp"),
+    ("whatsapp", "whatsapp"),
+    ("discord", "discord"),
+    ("telegram", "telegram"),
+    ("slack", "slack"),
+    ("zoom", "zoom"),
+    ("spotify", "spotify"),
+    ("vlc", "vlc media player"),
+    ("obs", "obs studio"),
+    ("steam", "steam"),
+    ("epic", "epic games launcher"),
+    ("epic games", "epic games launcher"),
+    // Windows Built-ins
+    ("explorer", "file explorer"),
+    ("windows explorer", "file explorer"),
+    ("files", "file explorer"),
+    ("my computer", "file explorer"),
+    ("this pc", "file explorer"),
+    ("settings", "settings"),
+    ("windows settings", "settings"),
+    ("system settings", "settings"),
+    ("calc", "calculator"),
+    ("windows calculator", "calculator"),
+    ("calculator", "calculator"),
+    ("paint", "paint"),
+    ("ms paint", "paint"),
+    ("mspaint", "paint"),
+    ("taskmgr", "task manager"),
+    ("task manager", "task manager"),
+    ("snipping tool", "snipping tool"),
+    ("screenshot", "snipping tool"),
+    ("control panel", "control panel"),
+];
+
+/// Resolves a normalised spoken app query through `APP_ALIASES` if one matches.
+pub fn resolve_alias(query: &str) -> &str {
+    let norm = query.trim();
+    APP_ALIASES
+        .iter()
+        .find_map(|(alias, target)| (*alias == norm).then_some(*target))
+        .unwrap_or(norm)
+}
+
+/// Finds the best matching index in `names` for `query`.
+/// Ranks exact, whole-word prefix, prefix, whole-word contains, contains, then token overlap.
+pub fn best_match(query: &str, names: &[String]) -> Match {
+    let empty: Vec<&[String]> = vec![&[]; names.len()];
+    best_match_with_hints(query, names, &empty)
+}
+
+/// Same as `best_match`, but also checks optional alternate names per entry
+/// (such as an executable stem like `chrome` or `WINWORD`).
+pub fn best_match_with_hints(query: &str, names: &[String], hints: &[&[String]]) -> Match {
+    let norm_query = normalise(query);
+    if norm_query.is_empty() {
+        return Match::NotFound;
+    }
+    let aliased = normalise(resolve_alias(&norm_query));
+    // Also score against the query with spaces removed so "vs code" matches "vscode" and vice versa.
+    let compact_query = norm_query.replace(' ', "");
+
+    let mut best_score = 0;
+    let mut best_indices = Vec::new();
+
+    for (i, raw_name) in names.iter().enumerate() {
+        let mut score = 0u32;
+        let extra = hints.get(i).copied().unwrap_or(&[]);
+        for candidate in std::iter::once(raw_name).chain(extra.iter()) {
+            let norm_name = normalise(candidate);
+            let direct = score_match(&norm_query, &norm_name);
+            let s_alias = if aliased != norm_query {
+                score_match(&aliased, &norm_name)
+            } else {
+                0
+            };
+            let s_compact = if compact_query.len() >= 4 && norm_name.replace(' ', "") == compact_query {
+                950
+            } else {
+                0
+            };
+            score = score.max(direct).max(s_alias).max(s_compact);
+        }
+        if score < MIN_SCORE {
+            continue;
+        }
+        if score > best_score {
+            best_score = score;
+            best_indices.clear();
+            best_indices.push(i);
+        } else if score == best_score {
+            best_indices.push(i);
+        }
+    }
+
+    match best_indices.as_slice() {
+        [] => Match::NotFound,
+        [only] => Match::Found(*only),
+        _ => Match::Ambiguous(best_indices),
+    }
+}
+
+/// How many command phrases the recogniser is given at most; a big list can
+/// fail to compile, and then the worker retries with fewer.
+pub const PHRASE_CAP: usize = 1000;
+
+/// The list-constraint phrases for one command round: "open <app>" for
+/// installed and running apps, "close <app>" for running ones. Names go
+/// through the same normaliser as spoken text, running apps come first, and
+/// repeats are dropped; at most `cap` phrases come back.
+pub fn command_phrases(installed: &[String], running: &[String], cap: usize) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    let mut add = |verb: &str, name: &str| {
+        let name = normalise(name);
+        if name.is_empty() || out.len() >= cap {
+            return;
+        }
+        let phrase = format!("{verb} {name}");
+        if seen.insert(phrase.clone()) {
+            out.push(phrase);
+        }
+    };
+    for name in running {
+        add("open", name);
+        add("close", name);
+    }
+    for name in installed {
+        add("open", name);
+    }
+    // Include common spoken aliases when the matching app is installed or running.
+    let has_match = |target: &str| {
+        running.iter().chain(installed.iter()).any(|n| normalise(n).contains(target))
+    };
+    for &(alias, target) in APP_ALIASES {
+        if has_match(target) {
+            add("open", alias);
+            if running.iter().any(|n| normalise(n).contains(target)) {
+                add("close", alias);
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn names(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| (*s).to_string()).collect()
+    }
+
+    #[test]
+    fn every_wake_word_is_recognised_alone_or_at_the_start() {
+        for wake in WAKE_WORDS {
+            assert!(is_wake(wake), "expected '{wake}' to wake");
+            assert!(
+                is_wake(&format!("{wake}, open chrome!")),
+                "expected '{wake}, open chrome!' to wake"
+            );
+        }
+        assert!(is_wake("  Home Bar!  "));
+        for wake in ["hey holmbar", "ok holmbar", "hello holmbar"] {
+            assert!(is_wake(wake), "expected '{wake}' to wake");
+            assert!(is_wake(&format!("{wake}, open chrome!")), "expected '{wake}, open chrome!' to wake");
+        }
+        assert!(!is_wake("holmbaron open chrome"));
+        assert!(!is_wake("say holmbar"));
+        assert!(!is_wake("open chrome"));
+    }
+
+    #[test]
+    fn every_open_and_close_verb_is_parsed() {
+        for verb in ["open", "launch", "start", "run"] {
+            assert_eq!(
+                parse(&format!("{verb} notepad")),
+                Some(Command::Open("notepad".into())),
+                "verb '{verb}' should parse as Open"
+            );
+        }
+        for verb in ["close", "quit", "exit", "stop"] {
+            assert_eq!(
+                parse(&format!("{verb} spotify")),
+                Some(Command::Close("spotify".into())),
+                "verb '{verb}' should parse as Close"
+            );
+        }
+    }
+
+    #[test]
+    fn an_open_request_with_filler_words_is_understood() {
+        assert_eq!(
+            parse("Holmbar, can you please open the Chrome app?"),
+            Some(Command::Open("chrome".into()))
+        );
+        assert_eq!(
+            parse("please close the Spotify app"),
+            Some(Command::Close("spotify".into()))
+        );
+        assert_eq!(
+            parse("home bar, launch visual studio code"),
+            Some(Command::Open("visual studio code".into()))
+        );
+    }
+
+    #[test]
+    fn an_unknown_phrase_or_missing_name_returns_none() {
+        assert_eq!(parse("what is the weather today"), None);
+        assert_eq!(parse("holmbar"), None);
+        assert_eq!(parse("open"), None);
+        assert_eq!(parse("please open the app"), None);
+        assert_eq!(parse(""), None);
+    }
+
+    #[test]
+    fn chrome_matches_google_chrome() {
+        let apps = names(&["Microsoft Edge", "Google Chrome", "Notepad"]);
+        assert_eq!(best_match("chrome", &apps), Match::Found(1));
+    }
+
+    #[test]
+    fn microsoft_is_ambiguous_between_edge_and_excel() {
+        let apps = names(&["Microsoft Edge", "Microsoft Excel", "Google Chrome"]);
+        assert_eq!(best_match("microsoft", &apps), Match::Ambiguous(vec![0, 1]));
+    }
+
+    #[test]
+    fn exact_match_beats_starts_with_and_contains() {
+        let apps = names(&[
+            "Google Chrome Canary",
+            "My Google Chrome",
+            "Google Chrome",
+        ]);
+        assert_eq!(best_match("google chrome", &apps), Match::Found(2));
+    }
+
+    #[test]
+    fn starts_with_beats_contains() {
+        let apps = names(&["My Edge Browser", "Edge"]);
+        assert_eq!(best_match("edge", &apps), Match::Found(1));
+
+        let apps2 = names(&["My Edge Browser", "Edge Browser"]);
+        assert_eq!(best_match("edge", &apps2), Match::Found(1));
+    }
+
+    #[test]
+    fn token_overlap_matches_reordered_words() {
+        let apps = names(&["Microsoft Edge", "Microsoft Excel"]);
+        assert_eq!(best_match("edge microsoft", &apps), Match::Found(0));
+    }
+
+    #[test]
+    fn common_app_aliases_match_installed_names() {
+        let apps = names(&["Visual Studio Code", "Google Chrome", "File Explorer"]);
+        assert_eq!(best_match("vscode", &apps), Match::Found(0));
+        assert_eq!(best_match("vs code", &apps), Match::Found(0));
+        assert_eq!(best_match("explorer", &apps), Match::Found(2));
+        let p = command_phrases(&apps, &names(&["Google Chrome"]), PHRASE_CAP);
+        assert!(p.contains(&"open vscode".to_string()));
+        assert!(p.contains(&"open vs code".to_string()));
+        assert!(p.contains(&"close chrome".to_string()));
+    }
+
+    #[test]
+    fn gibberish_returns_not_found() {
+        let apps = names(&["Google Chrome", "Microsoft Edge", "Notepad"]);
+        assert_eq!(best_match("zxqvjk", &apps), Match::NotFound);
+        assert_eq!(best_match("", &apps), Match::NotFound);
+    }
+
+    #[test]
+    fn phrases_are_normalised_and_running_apps_come_first() {
+        let installed = names(&["Notepad++", "Visual Studio Code"]);
+        let running = names(&["Google Chrome"]);
+        let p = command_phrases(&installed, &running, PHRASE_CAP);
+        assert_eq!(
+            p,
+            [
+                "open google chrome",
+                "close google chrome",
+                "open notepad",
+                "open visual studio code",
+                "open vscode",
+                "open vs code",
+                "open code",
+                "open chrome",
+                "close chrome",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_running_app_that_is_installed_says_open_once() {
+        let installed = names(&["Spotify", "Spotify"]);
+        let running = names(&["Spotify"]);
+        assert_eq!(command_phrases(&installed, &running, PHRASE_CAP), ["open spotify", "close spotify"]);
+    }
+
+    #[test]
+    fn phrases_stop_at_the_cap() {
+        let installed: Vec<String> = (0..300).map(|i| format!("App {i}")).collect();
+        let running = names(&["First"]);
+        let p = command_phrases(&installed, &running, 5);
+        assert_eq!(p.len(), 5);
+        assert_eq!(&p[..2], ["open first", "close first"]);
+    }
+}

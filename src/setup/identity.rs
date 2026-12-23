@@ -32,7 +32,7 @@ const CERTIFICATE: &[u8] = include_bytes!("../../package/holmbar.cer");
 /// As in package\content\AppxManifest.xml.
 const NAME: &str = "Holmbar.Personal";
 const PUBLISHER: &str = "CN=Holmbar Dev";
-const VERSION: (u16, u16, u16, u16) = (1, 0, 2, 0);
+const VERSION: (u16, u16, u16, u16) = (1, 0, 3, 0);
 /// Part of the certificate's subject.
 const SUBJECT: PCWSTR = w!("Holmbar Dev");
 
@@ -234,6 +234,12 @@ mod tests {
         let exe = belonging(include_bytes!("../../res/app.manifest"), true).unwrap();
         assert!(String::from_utf8(exe).unwrap().contains(&format!("publisher=\"{PUBLISHER}\" packageName=\"{NAME}\"")));
         assert!(PUBLISHER.ends_with(&unsafe { SUBJECT.to_string() }.unwrap()));
+    }
+
+    #[test]
+    fn the_manifest_asks_for_the_microphone() {
+        let m = include_str!("../../package/content/AppxManifest.xml");
+        assert!(m.contains("<DeviceCapability Name=\"microphone\" />"));
     }
 
     #[test]

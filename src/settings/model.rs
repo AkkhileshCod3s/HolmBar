@@ -19,6 +19,7 @@ fn panel_words(id: PanelId) -> &'static str {
 
 const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+space", k!("Ctrl+Space")), ("off", k!("Off"))];
 const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen")), ("ctrl+shift+s", k!("Ctrl+Shift+S")), ("off", k!("Off"))];
+const VOICE_KEYS: &[(&str, &str)] = &[("ctrl+alt+h", k!("Ctrl+Alt+H")), ("ctrl+alt+space", k!("Ctrl+Alt+Space")), ("off", k!("Off"))];
 
 /// Which of `options` is in use; none when config.toml has other keys.
 fn chosen_key(options: &'static [(&'static str, &'static str)], key: Hotkey) -> &'static str {
@@ -491,6 +492,17 @@ pub fn pages() -> Vec<Page> {
                             key: "key",
                             options: SHOT_KEYS,
                             get: |c| chosen_key(SHOT_KEYS, c.screenshots.key),
+                        },
+                    ),
+                    row(k!("Voice control"), k!("Say \"Holmbar\" then \"open <app>\"; speech is checked on this PC only"), toggle("voice", "enabled", |c| c.voice.enabled)).apart(),
+                    row(
+                        k!("Voice key"),
+                        k!("Skips the wake word and listens for one command"),
+                        Control::Choice {
+                            table: "voice",
+                            key: "hotkey",
+                            options: VOICE_KEYS,
+                            get: |c| chosen_key(VOICE_KEYS, c.voice.hotkey),
                         },
                     ),
                     row(k!("Copy screenshots"), k!("Ready to paste; each one is saved in your Screenshots folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),

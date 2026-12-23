@@ -119,6 +119,8 @@ pub enum AppEvent {
     Identity(crate::setup::identity::Outcome),
     /// An app added, changed or removed a tray icon.
     TrayChanged,
+    /// News from the voice worker (`src/voice/`).
+    Voice(crate::voice::News),
 }
 
 /// Cloneable, thread-safe handle for sending events to the UI thread.

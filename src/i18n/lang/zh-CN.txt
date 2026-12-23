@@ -761,3 +761,37 @@ The provider couldn't answer that request. Check the model name.	The provider co
 The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 Add a web address for the custom provider.	Add a web address for the custom provider.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	请在 Windows 设置 > 隐私和安全性 > 麦克风 中允许桌面应用访问麦克风。
+Closing {}	正在关闭 {}
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+Space
+I didn't catch that	没听清
+Install a Windows speech language.	请安装 Windows 语音语言。
+Listening…	正在聆听…
+No microphone found.	未找到麦克风。
+Opening {}	正在打开 {}
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	先说 "Holmbar"，再说 "打开<应用>"；语音仅在本机处理
+Skips the wake word and listens for one command	跳过唤醒词，直接听一条命令
+Turn on Speech in Windows Settings, Privacy and security.	请在 Windows 设置 > 隐私和安全性 中开启语音。
+Voice control	语音控制
+Voice key	语音快捷键
+Which one? {}	要哪一个？{}
+Voice is on	语音已开启
+Hotkey pressed	已按下快捷键
+heard nothing	没听到内容
+Heard: {} ({})	听到：{}（{}）
+High	高
+Medium	中
+Low	低
+Rejected	已拒绝
+{} (HRESULT {})	{} (HRESULT {})
+Speech recognition couldn't start.	语音识别无法启动。
+Allow Holmbar to use the microphone in Windows Settings.	在 Windows 设置中允许 Holmbar 使用麦克风。
+Allow apps to use the microphone in Windows Settings.	在 Windows 设置中允许应用使用麦克风。
+Click to open Settings	点击打开设置
+
+Application not found. Please check the application name or install it first.	未找到应用程序。请检查应用程序名称或先安装它。
+Processing command	正在处理命令
+Recovering microphone…	正在恢复麦克风…
+This application is not currently running.	此应用程序当前未运行。
+Wake word detected	已检测到唤醒词

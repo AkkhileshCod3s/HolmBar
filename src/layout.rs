@@ -126,8 +126,14 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
 /// The island's screen rectangle: horizontally centred on the monitor, at the top.
 pub fn island_rect(monitor: RectI, scale: f32, cfg: &IslandCfg, size: SizeClass) -> RectI {
     let (w_dip, h_dip) = island_size_dip(cfg, size);
-    let w = (w_dip * scale).round() as i32;
-    let h = (h_dip * scale).round() as i32;
+    sized_rect(monitor, scale, cfg, size, w_dip, h_dip)
+}
+
+/// Same positioning rules as `island_rect`, but for a dynamically measured
+/// popup body size `(w_dip, h_dip)` clamped inside the monitor boundaries.
+pub fn sized_rect(monitor: RectI, scale: f32, cfg: &IslandCfg, size: SizeClass, w_dip: f32, h_dip: f32) -> RectI {
+    let w = (w_dip * scale).round().clamp(1.0, monitor.width().max(1) as f32) as i32;
+    let h = (h_dip * scale).round().clamp(1.0, monitor.height().max(1) as f32) as i32;
     let top = match (cfg.shape, size) {
         (_, SizeClass::Slim) | (Shape::Hanging, _) => monitor.top,
         (Shape::Floating, _) => monitor.top + (cfg.top_offset * scale).round() as i32,

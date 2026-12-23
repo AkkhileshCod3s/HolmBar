@@ -761,3 +761,37 @@ The provider couldn't answer that request. Check the model name.	The provider co
 The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 Add a web address for the custom provider.	Add a web address for the custom provider.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Разрешите настольным приложениям использовать микрофон в Параметрах Windows, «Конфиденциальность и защита», «Микрофон».
+Closing {}	Закрытие {}
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+Пробел
+I didn't catch that	Я не расслышал
+Install a Windows speech language.	Установите речевой язык Windows.
+Listening…	Слушаю…
+No microphone found.	Микрофон не найден.
+Opening {}	Открытие {}
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	Скажите «Holmbar», затем «открой <приложение>»; речь обрабатывается только на этом ПК
+Skips the wake word and listens for one command	Пропускает слово-активатор и ждёт одну команду
+Turn on Speech in Windows Settings, Privacy and security.	Включите «Речь» в Параметрах Windows, «Конфиденциальность и защита».
+Voice control	Голосовое управление
+Voice key	Голосовая клавиша
+Which one? {}	Какой из них? {}
+Voice is on	Голос включён
+Hotkey pressed	Клавиша нажата
+heard nothing	ничего не расслышано
+Heard: {} ({})	Расслышано: {} ({})
+High	Высокая
+Medium	Средняя
+Low	Низкая
+Rejected	Отклонено
+{} (HRESULT {})	{} (HRESULT {})
+Speech recognition couldn't start.	Распознавание речи не удалось запустить.
+Allow Holmbar to use the microphone in Windows Settings.	Разрешите Holmbar использовать микрофон в параметрах Windows.
+Allow apps to use the microphone in Windows Settings.	Разрешите приложениям использовать микрофон в параметрах Windows.
+Click to open Settings	Нажмите, чтобы открыть параметры
+
+Application not found. Please check the application name or install it first.	Приложение не найдено. Проверьте название приложения или сначала установите его.
+Processing command	Обработка команды
+Recovering microphone…	Восстановление микрофона…
+This application is not currently running.	Это приложение сейчас не запущено.
+Wake word detected	Кодовое слово распознано

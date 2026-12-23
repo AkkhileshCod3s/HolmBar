@@ -761,3 +761,37 @@ The provider couldn't answer that request. Check the model name.	The provider co
 The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 Add a web address for the custom provider.	Add a web address for the custom provider.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Cho phép ứng dụng desktop dùng micro trong Cài đặt Windows, Quyền riêng tư và bảo mật, Micro.
+Closing {}	Đang đóng {}
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+Space
+I didn't catch that	Tôi không nghe rõ
+Install a Windows speech language.	Hãy cài đặt ngôn ngữ giọng nói Windows.
+Listening…	Đang nghe…
+No microphone found.	Không tìm thấy micro.
+Opening {}	Đang mở {}
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	Nói "Holmbar" rồi "mở <ứng dụng>"; giọng nói chỉ được xử lý trên PC này
+Skips the wake word and listens for one command	Bỏ qua từ đánh thức và nghe một lệnh
+Turn on Speech in Windows Settings, Privacy and security.	Bật Giọng nói trong Cài đặt Windows, Quyền riêng tư và bảo mật.
+Voice control	Điều khiển bằng giọng nói
+Voice key	Phím giọng nói
+Which one? {}	Cái nào? {}
+Voice is on	Giọng nói đang bật
+Hotkey pressed	Đã nhấn phím nóng
+heard nothing	không nghe thấy gì
+Heard: {} ({})	Nghe được: {} ({})
+High	Cao
+Medium	Trung bình
+Low	Thấp
+Rejected	Bị từ chối
+{} (HRESULT {})	{} (HRESULT {})
+Speech recognition couldn't start.	Không thể bắt đầu nhận dạng giọng nói.
+Allow Holmbar to use the microphone in Windows Settings.	Cho phép Holmbar dùng micrô trong Cài đặt Windows.
+Allow apps to use the microphone in Windows Settings.	Cho phép ứng dụng dùng micrô trong Cài đặt Windows.
+Click to open Settings	Nhấp để mở Cài đặt
+
+Application not found. Please check the application name or install it first.	Không tìm thấy ứng dụng. Vui lòng kiểm tra tên ứng dụng hoặc cài đặt trước.
+Processing command	Đang xử lý lệnh
+Recovering microphone…	Đang khôi phục micrô…
+This application is not currently running.	Ứng dụng này hiện không chạy.
+Wake word detected	Đã phát hiện từ đánh thức

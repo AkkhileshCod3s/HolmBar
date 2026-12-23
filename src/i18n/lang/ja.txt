@@ -761,3 +761,37 @@ The provider couldn't answer that request. Check the model name.	The provider co
 The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 Add a web address for the custom provider.	Add a web address for the custom provider.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Windows の設定 > プライバシーとセキュリティ > マイクロフォンで、デスクトップアプリによるマイクの使用を許可してください。
+Closing {}	{} を閉じています
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+Space
+I didn't catch that	聞き取れませんでした
+Install a Windows speech language.	Windows の音声認識言語をインストールしてください。
+Listening…	聞いています…
+No microphone found.	マイクが見つかりません。
+Opening {}	{} を開いています
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	「Holmbar」と言ってから「<アプリ>を開いて」と話してください。音声はこのPC上でのみ処理されます
+Skips the wake word and listens for one command	ウェイクワードを省略して1つのコマンドを待ちます
+Turn on Speech in Windows Settings, Privacy and security.	Windows の設定 > プライバシーとセキュリティ で「音声」をオンにしてください。
+Voice control	音声操作
+Voice key	音声キー
+Which one? {}	どれですか？ {}
+Voice is on	音声オン
+Hotkey pressed	ホットキー押下
+heard nothing	聞き取れず
+Heard: {} ({})	認識: {}（{}）
+High	高
+Medium	中
+Low	低
+Rejected	拒否
+{} (HRESULT {})	{} (HRESULT {})
+Speech recognition couldn't start.	音声認識を開始できませんでした。
+Allow Holmbar to use the microphone in Windows Settings.	Windows の設定で Holmbar にマイクの使用を許可してください。
+Allow apps to use the microphone in Windows Settings.	Windows の設定でアプリにマイクの使用を許可してください。
+Click to open Settings	クリックして設定を開く
+
+Application not found. Please check the application name or install it first.	アプリが見つかりません。アプリ名を確認するか、先にインストールしてください。
+Processing command	コマンドを処理中
+Recovering microphone…	マイクを復旧中…
+This application is not currently running.	このアプリは現在実行されていません。
+Wake word detected	ウェイクワードを検出しました

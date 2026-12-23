@@ -75,6 +75,92 @@ pub struct TextCache {
     formats: RefCell<HashMap<(u32, u16, Family, Align, bool, Lang, bool), IDWriteTextFormat>>,
 }
 
+impl TextCache {
+    fn format(&self, dwrite: &IDWriteFactory, size: f32, weight: u16, fam: Family, align: Align, single: bool, rtl: bool) -> Option<IDWriteTextFormat> {
+        let lang = crate::i18n::current();
+        let key = ((size * 10.0) as u32, weight, fam, align, single, lang, rtl);
+        if let Some(f) = self.formats.borrow().get(&key) {
+            return Some(f.clone());
+        }
+        let family = match fam {
+            Family::Text => w!("Segoe UI Variable Text"),
+            Family::Icon => w!("Segoe Fluent Icons"),
+            Family::Mono => w!("Consolas"),
+        };
+        unsafe {
+            let f = dwrite
+                .CreateTextFormat(
+                    family,
+                    None,
+                    DWRITE_FONT_WEIGHT(weight as i32),
+                    DWRITE_FONT_STYLE_NORMAL,
+                    DWRITE_FONT_STRETCH_NORMAL,
+                    size,
+                    &HSTRING::from(lang.locale()),
+                )
+                .ok()?;
+            // Leading is the right side when the text runs right to left.
+            if rtl {
+                let _ = f.SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT);
+            }
+            let _ = f.SetTextAlignment(match (align, rtl) {
+                (Align::Left, false) | (Align::Right, true) => DWRITE_TEXT_ALIGNMENT_LEADING,
+                (Align::Center, _) => DWRITE_TEXT_ALIGNMENT_CENTER,
+                (Align::Right, false) | (Align::Left, true) => DWRITE_TEXT_ALIGNMENT_TRAILING,
+            });
+            let _ = f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            if single {
+                let _ = f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+                if let Ok(sign) = dwrite.CreateEllipsisTrimmingSign(&f) {
+                    let trim = DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, ..Default::default() };
+                    let _ = f.SetTrimming(&trim, &sign);
+                }
+            } else {
+                let _ = f.SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+            }
+            self.formats.borrow_mut().insert(key, f.clone());
+            Some(f)
+        }
+    }
+
+    /// Single-line rendered width (DIPs) using DirectWrite layout metrics.
+    pub fn measure_width(&self, dwrite: &IDWriteFactory, s: &str, st: &TextStyle) -> f32 {
+        if s.is_empty() {
+            return 0.0;
+        }
+        let fam = if st.mono { Family::Mono } else { Family::Text };
+        let Some(f) = self.format(dwrite, st.size, st.weight, fam, Align::Left, true, right_to_left(s)) else { return 0.0 };
+        let wide: Vec<u16> = s.encode_utf16().collect();
+        unsafe {
+            let Ok(layout) = dwrite.CreateTextLayout(&wide, &f, f32::MAX, st.size * 2.0) else { return 0.0 };
+            let mut m = windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_METRICS::default();
+            match layout.GetMetrics(&mut m) {
+                Ok(()) => m.widthIncludingTrailingWhitespace,
+                Err(_) => 0.0,
+            }
+        }
+    }
+
+    /// Wrapped rendered height (DIPs) at `max_w` using DirectWrite layout metrics.
+    pub fn measure_wrapped_height(&self, dwrite: &IDWriteFactory, s: &str, max_w: f32, st: &TextStyle) -> f32 {
+        if s.is_empty() {
+            return 0.0;
+        }
+        let fam = if st.mono { Family::Mono } else { Family::Text };
+        let Some(f) = self.format(dwrite, st.size, st.weight, fam, Align::Left, false, right_to_left(s)) else { return 0.0 };
+        let wide: Vec<u16> = s.encode_utf16().collect();
+        unsafe {
+            let Ok(layout) = dwrite.CreateTextLayout(&wide, &f, max_w.max(1.0), f32::MAX) else { return 0.0 };
+            let _ = layout.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR);
+            let mut m = windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_METRICS::default();
+            match layout.GetMetrics(&mut m) {
+                Ok(()) => m.height,
+                Err(_) => 0.0,
+            }
+        }
+    }
+}
+
 fn d2d_color(c: Rgba) -> D2D1_COLOR_F {
     D2D1_COLOR_F { r: c.0 as f32 / 255.0, g: c.1 as f32 / 255.0, b: c.2 as f32 / 255.0, a: c.3 as f32 / 255.0 }
 }
@@ -158,51 +244,7 @@ impl Painter<'_> {
     /// `rtl` lays the text out right to left (Hebrew); `align` still means
     /// the same side of `r`, so layouts made for English stay as they are.
     fn format(&self, size: f32, weight: u16, fam: Family, align: Align, single: bool, rtl: bool) -> Option<IDWriteTextFormat> {
-        let lang = crate::i18n::current();
-        let key = ((size * 10.0) as u32, weight, fam, align, single, lang, rtl);
-        if let Some(f) = self.cache.formats.borrow().get(&key) {
-            return Some(f.clone());
-        }
-        let family = match fam {
-            Family::Text => w!("Segoe UI Variable Text"),
-            Family::Icon => w!("Segoe Fluent Icons"),
-            Family::Mono => w!("Consolas"),
-        };
-        unsafe {
-            let f = self
-                .dwrite
-                .CreateTextFormat(
-                    family,
-                    None,
-                    DWRITE_FONT_WEIGHT(weight as i32),
-                    DWRITE_FONT_STYLE_NORMAL,
-                    DWRITE_FONT_STRETCH_NORMAL,
-                    size,
-                    &HSTRING::from(lang.locale()),
-                )
-                .ok()?;
-            // Leading is the right side when the text runs right to left.
-            if rtl {
-                let _ = f.SetReadingDirection(DWRITE_READING_DIRECTION_RIGHT_TO_LEFT);
-            }
-            let _ = f.SetTextAlignment(match (align, rtl) {
-                (Align::Left, false) | (Align::Right, true) => DWRITE_TEXT_ALIGNMENT_LEADING,
-                (Align::Center, _) => DWRITE_TEXT_ALIGNMENT_CENTER,
-                (Align::Right, false) | (Align::Left, true) => DWRITE_TEXT_ALIGNMENT_TRAILING,
-            });
-            let _ = f.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-            if single {
-                let _ = f.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
-                if let Ok(sign) = self.dwrite.CreateEllipsisTrimmingSign(&f) {
-                    let trim = DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, ..Default::default() };
-                    let _ = f.SetTrimming(&trim, &sign);
-                }
-            } else {
-                let _ = f.SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
-            }
-            self.cache.formats.borrow_mut().insert(key, f.clone());
-            Some(f)
-        }
+        self.cache.format(self.dwrite, size, weight, fam, align, single, rtl)
     }
 
     pub fn round_rect(&mut self, r: RectF, radius: f32, c: Rgba) {
@@ -269,7 +311,8 @@ impl Painter<'_> {
 
     /// Text of several lines, `w` wide, from the top down.
     pub fn lines(&self, s: &str, w: f32, st: &TextStyle) -> Option<IDWriteTextLayout> {
-        let f = self.format(st.size, st.weight, Family::Text, Align::Left, false, right_to_left(s))?;
+        let fam = if st.mono { Family::Mono } else { Family::Text };
+        let f = self.format(st.size, st.weight, fam, Align::Left, false, right_to_left(s))?;
         let wide: Vec<u16> = s.encode_utf16().collect();
         unsafe {
             let layout = self.dwrite.CreateTextLayout(&wide, &f, w, 0.0).ok()?;

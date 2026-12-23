@@ -5,3 +5,74 @@
 *.pfx
 /dist
 __pycache__/
+
+
+
+# Rust build output
+/target/
+
+# Generated application and packaging output
+/app/
+/dist/
+/build/
+/release/
+
+# Temporary files
+/.tmp/
+/.superpowers/
+*.tmp
+*.temp
+*.bak
+*.log
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+**/ai-keys.json
+*.pfx
+*.p12
+*.key
+*.pem
+
+# Personal configuration and user data
+**/user-data/
+**/userdata/
+**/personal-data/
+**/secrets/
+**/credentials/
+
+# Voice models and generated assets
+*.onnx
+*.ort
+*.model
+*.wav
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Windows generated files
+Thumbs.db
+Desktop.ini
+*.lnk
+
+# IDE and editor files
+.idea/
+.vs/
+*.suo
+*.user
+
+# Generated installers and archives
+*.exe
+*.msi
+*.zip
+*.7z
+
+# Crash dumps
+*.dmp
+*.pdb
+
+# Certificates and signing material
+*.pfx
+*.cer

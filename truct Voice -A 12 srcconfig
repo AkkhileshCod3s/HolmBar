@@ -1,0 +1,7 @@
+[35msrc/app.rs[m[36m:[m[32m620[m[36m:[m        let want = (v.debug, v.[1;31mwake_confidence[m == crate::config::WakeConfidence::Low);
+[35msrc/config/mod.rs[m[36m:[m[32m891[m[36m:[m    pub [1;31mwake_confidence[m: WakeConfidence,
+[35msrc/config/mod.rs[m[36m:[m[32m896[m[36m:[m        Self { enabled: false, hotkey: Hotkey::parse("ctrl+alt+h").unwrap_or_default(), debug: false, [1;31mwake_confidence[m: WakeConfidence::Medium }
+[35msrc/config/mod.rs[m[36m:[m[32m1363[m[36m:[m        assert_eq!(def.[1;31mwake_confidence[m, WakeConfidence::Medium);
+[35msrc/config/mod.rs[m[36m:[m[32m1364[m[36m:[m        let on = parse("[voice]\nenabled = true\ndebug = true\n[1;31mwake_confidence[m = \"low\"").unwrap().voice;
+[35msrc/config/mod.rs[m[36m:[m[32m1366[m[36m:[m        assert_eq!(on.[1;31mwake_confidence[m, WakeConfidence::Low);
+[35msrc/config/mod.rs[m[36m:[m[32m1368[m[36m:[m        assert!(parse("[voice]\n[1;31mwake_confidence[m = \"nonsense\"").is_err());

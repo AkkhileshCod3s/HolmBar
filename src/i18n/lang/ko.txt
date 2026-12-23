@@ -761,3 +761,37 @@ The provider couldn't answer that request. Check the model name.	The provider co
 The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 Add a web address for the custom provider.	Add a web address for the custom provider.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Windows 설정 > 개인 정보 보호 및 보안 > 마이크에서 데스크톱 앱이 마이크를 사용하도록 허용하세요.
+Closing {}	{} 닫는 중
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+Space
+I didn't catch that	잘 알아듣지 못했어요
+Install a Windows speech language.	Windows 음성 언어를 설치하세요.
+Listening…	듣는 중…
+No microphone found.	마이크를 찾을 수 없습니다.
+Opening {}	{} 여는 중
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	"Holmbar"이라고 말한 뒤 "<앱> 열기"라고 말하세요. 음성은 이 PC에서만 처리됩니다
+Skips the wake word and listens for one command	깨움말을 건너뛰고 명령 한 마디를 듣습니다
+Turn on Speech in Windows Settings, Privacy and security.	Windows 설정 > 개인 정보 보호 및 보안에서 음성을 켜세요.
+Voice control	음성 제어
+Voice key	음성 키
+Which one? {}	어느 것? {}
+Voice is on	음성 켜짐
+Hotkey pressed	단축키 눌림
+heard nothing	아무것도 못 들음
+Heard: {} ({})	인식: {} ({})
+High	높음
+Medium	보통
+Low	낮음
+Rejected	거부됨
+{} (HRESULT {})	{} (HRESULT {})
+Speech recognition couldn't start.	음성 인식을 시작할 수 없습니다.
+Allow Holmbar to use the microphone in Windows Settings.	Windows 설정에서 Holmbar가 마이크를 사용하도록 허용하세요.
+Allow apps to use the microphone in Windows Settings.	Windows 설정에서 앱이 마이크를 사용하도록 허용하세요.
+Click to open Settings	클릭하여 설정 열기
+
+Application not found. Please check the application name or install it first.	앱을 찾을 수 없습니다. 앱 이름을 확인하거나 먼저 설치하세요.
+Processing command	명령 처리 중
+Recovering microphone…	마이크 복구 중…
+This application is not currently running.	이 앱은 현재 실행 중이 아닙니다.
+Wake word detected	호출어가 감지됨

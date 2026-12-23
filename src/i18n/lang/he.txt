@@ -762,3 +762,37 @@ The provider couldn't answer that request. Check the model name.	The provider co
 The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 Add a web address for the custom provider.	Add a web address for the custom provider.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	אפשרו לאפליקציות שולחן עבודה להשתמש במיקרופון בהגדרות Windows, פרטיות ואבטחה, מיקרופון.
+Closing {}	סוגר את {}
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+רווח
+I didn't catch that	לא קלטתי את זה
+Install a Windows speech language.	התקינו שפת דיבור של Windows.
+Listening…	מקשיב…
+No microphone found.	לא נמצא מיקרופון.
+Opening {}	פותח את {}
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	אמרו "Holmbar" ואז "פתח <אפליקציה>"; הדיבור נבדק במחשב זה בלבד
+Skips the wake word and listens for one command	דולגת מילת ההערה ומקשיבה לפקודה אחת
+Turn on Speech in Windows Settings, Privacy and security.	הפעילו את דיבור בהגדרות Windows, פרטיות ואבטחה.
+Voice control	שליטה קולית
+Voice key	מקש קולי
+Which one? {}	איזה? {}
+Voice is on	הקול פעיל
+Hotkey pressed	מקש נלחץ
+heard nothing	לא נשמע דבר
+Heard: {} ({})	נשמע: {} ({})
+High	גבוה
+Medium	בינוני
+Low	נמוך
+Rejected	נדחה
+{} (HRESULT {})	{} (HRESULT {})
+Speech recognition couldn't start.	זיהוי הקול לא הצליח להתחיל.
+Allow Holmbar to use the microphone in Windows Settings.	אפשר ל-Holmbar להשתמש במיקרופון בהגדרות Windows.
+Allow apps to use the microphone in Windows Settings.	אפשר לאפליקציות להשתמש במיקרופון בהגדרות Windows.
+Click to open Settings	לחץ לפתיחת ההגדרות
+
+Application not found. Please check the application name or install it first.	היישום לא נמצא. אנא בדוק את שם היישום או התקן אותו תחילה.
+Processing command	מעבד פקודה
+Recovering microphone…	משחזר מיקרופון…
+This application is not currently running.	יישום זה אינו פועל כעת.
+Wake word detected	מילת ההתעוררות זוהתה

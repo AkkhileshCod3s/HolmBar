@@ -761,3 +761,37 @@ The provider couldn't answer that request. Check the model name.	The provider co
 The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 Add a web address for the custom provider.	Add a web address for the custom provider.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Masaüstü uygulamalarının mikrofona erişmesine Windows Ayarları, Gizlilik ve güvenlik, Mikrofon bölümünde izin verin.
+Closing {}	{} kapatılıyor
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+Space
+I didn't catch that	Anlayamadım
+Install a Windows speech language.	Bir Windows konuşma dili yükleyin.
+Listening…	Dinliyorum…
+No microphone found.	Mikrofon bulunamadı.
+Opening {}	{} açılıyor
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	"Holmbar" deyin, ardından "<uygulamayı> aç" deyin; konuşma yalnızca bu bilgisayarda denetlenir
+Skips the wake word and listens for one command	Uyandırma sözcüğünü atlar ve tek bir komutu dinler
+Turn on Speech in Windows Settings, Privacy and security.	Windows Ayarları, Gizlilik ve güvenlik bölümünde Konuşma seçeneğini açın.
+Voice control	Sesli kontrol
+Voice key	Ses tuşu
+Which one? {}	Hangisi? {}
+Voice is on	Ses açık
+Hotkey pressed	Kısayol tuşuna basıldı
+heard nothing	hiçbir şey duyulmadı
+Heard: {} ({})	Duyulan: {} ({})
+High	Yüksek
+Medium	Orta
+Low	Düşük
+Rejected	Reddedildi
+{} (HRESULT {})	{} (HRESULT {})
+Speech recognition couldn't start.	Konuşma tanıma başlatılamadı.
+Allow Holmbar to use the microphone in Windows Settings.	Windows Ayarları'nda Holmbar'ın mikrofonu kullanmasına izin verin.
+Allow apps to use the microphone in Windows Settings.	Windows Ayarları'nda uygulamaların mikrofonu kullanmasına izin verin.
+Click to open Settings	Ayarlar'ı açmak için tıklayın
+
+Application not found. Please check the application name or install it first.	Uygulama bulunamadı. Lütfen uygulama adını kontrol edin veya önce yükleyin.
+Processing command	Komut işleniyor
+Recovering microphone…	Mikrofon kurtarılıyor…
+This application is not currently running.	Bu uygulama şu anda çalışmıyor.
+Wake word detected	Uyandırma sözcüğü algılandı

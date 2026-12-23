@@ -39,6 +39,7 @@ mod todo;
 mod tools;
 mod ui;
 mod update;
+mod voice;
 mod wallpaper;
 mod widgets;
 mod window;

@@ -27,6 +27,9 @@ Airplane mode
 All
 All apps
 All day
+Allow Holmbar to use the microphone in Windows Settings.
+Allow apps to use the microphone in Windows Settings.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.
 Allow it in Windows Settings › Privacy & security › Notifications
 Alt+Space
 Always
@@ -35,6 +38,7 @@ Animation speed
 Anime
 App
 Appearance
+Application not found. Please check the application name or install it first.
 Apps listed in the Task Manager tab
 Apps not kept
 Apps on each screen
@@ -85,6 +89,7 @@ Clear unpinned?
 Clear?
 Click one to show or hide it in the AI tab
 Click to add
+Click to open Settings
 Clicking an item also pastes it where you were typing
 Clipboard
 Clipboard history
@@ -101,6 +106,7 @@ Close window
 Closed corners
 Closed height
 Closed width
+Closing {}
 Closing…
 Cloudy
 Color filters
@@ -124,6 +130,8 @@ Couldn't keep a copy of your own wallpaper, so nothing was changed
 Couldn't save the picture
 Couldn't save the picture: {}
 Counts an app's new notifications on its icon
+Ctrl+Alt+H
+Ctrl+Alt+Space
 Ctrl+Print Screen
 Ctrl+Shift+S
 Ctrl+Space
@@ -200,6 +208,7 @@ Graphite
 Hang from the edge like the notch, or float above it
 Hanging
 Hanging joins the top edge like a laptop notch
+Heard: {} ({})
 Heavy rain
 Hidden
 Hidden (password). Click to copy it again.
@@ -207,6 +216,7 @@ Hidden on screen and encrypted for your Windows account
 Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
+High
 Hold it down and drag
 Holmbar Settings
 Holmbar Setup
@@ -218,6 +228,7 @@ Holmbar isn't in that folder any more
 Holmbar needs Windows 11.
 Holmbar's controls on the island, or Windows' quick settings
 Holmbar's own dock
+Hotkey pressed
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
@@ -225,6 +236,7 @@ How long volume, caps lock… popups stay
 How quickly the island opens and closes
 How thick the dock is
 How thick the line is over maximised windows
+I didn't catch that
 Icon size
 Icon zoom
 Icons grow under the pointer
@@ -233,6 +245,7 @@ Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In {} days
 Install
+Install a Windows speech language.
 Install and restart
 Install update
 Installed apps
@@ -274,6 +287,7 @@ LibreOffice took too long
 Light
 Line on Show desktop
 Links
+Listening…
 Live captions
 Loading controls…
 Location
@@ -283,6 +297,7 @@ Looking for apps on this PC…
 Looking outside…
 Looking…
 Looking… Windows may ask for your location first
+Low
 Lower shows more of what is behind the island and the dock
 Lyrics and colours while something plays
 Magnifier
@@ -291,6 +306,7 @@ Make it…
 Make them… (one PDF for all)
 Maximised and snapped windows stop below it
 Measuring…
+Medium
 Memory
 Microphone
 Microphone in use
@@ -345,6 +361,7 @@ No app is playing sound
 No app matches
 No lyrics for this track
 No matches
+No microphone found.
 No more fit
 No networks found
 No output device
@@ -416,6 +433,7 @@ Open height
 Open network
 Open width
 Open {}
+Opening {}
 Opens Windows' search
 Opens the Search tab from any app
 Or copy a website's link or a program's path, then press Paste link.
@@ -444,6 +462,7 @@ Press Enter to save
 Preview files with Space
 Printers and scanners
 Privacy and security
+Processing command
 Project
 Project page
 Providers
@@ -457,7 +476,9 @@ RAM
 Rain
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
+Recovering microphone…
 Recovery
+Rejected
 Reminder
 Remote Desktop
 Remove
@@ -475,6 +496,7 @@ Saved as {}
 Saved just now
 Saved {} ago
 Saved.
+Say "Holmbar" then "open <app>"; speech is checked on this PC only
 Say Yes when Windows asks
 Screen
 Screen time
@@ -511,6 +533,7 @@ Shrink to a thin line so it never covers tabs
 Side
 Sign-in options
 Size
+Skips the wake word and listens for one command
 Snow
 Solid when closed
 Some files are still in use: {}
@@ -521,6 +544,7 @@ Sound output
 Space
 Space between an island dock and the screen edge
 Speakers
+Speech recognition couldn't start.
 Start
 Start at the top and add below, or centred along the side
 Start button
@@ -597,6 +621,7 @@ Thin line
 Thin line thickness
 Thin line while music plays
 Thinking...
+This application is not currently running.
 This file can't be made into that format
 This file can't be read: {}
 This file couldn't be converted
@@ -625,6 +650,7 @@ Try another word, or another tab
 Turn auto-hide off
 Turn auto-hide on
 Turn off an app's banners in Windows to see it only here
+Turn on Speech in Windows Settings, Privacy and security.
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
 Type a message…
@@ -649,12 +675,16 @@ VPN
 Version {}
 Violet
 Voice access
+Voice control
+Voice is on
+Voice key
 Volume
 Volume mixer
 Volume per app
 Volume with the wheel
 Volume, Wi-Fi and more in one click
 Wait for this one first
+Wake word detected
 Wallpaper
 Wallpapers
 Weather
@@ -670,6 +700,7 @@ Where Holmbar goes
 Where things are kept, and the version
 Which assistants the AI tab shows
 Which monitor shows the island
+Which one? {}
 Which tabs the open island has, and their keys
 While something plays
 Wi-Fi
@@ -720,12 +751,14 @@ Your info
 Your {} minute timer
 Yours
 admin
+heard nothing
 min
 not on this PC yet
 now
 permission wasn't given
 there is no app to update
 under 1 min
+{} (HRESULT {})
 {} PDFs
 {} a day
 {} bytes

@@ -761,3 +761,37 @@ The provider couldn't answer that request. Check the model name.	The provider co
 The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 Add a web address for the custom provider.	Add a web address for the custom provider.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Windows सेटिंग्स, गोपनीयता और सुरक्षा, माइक्रोफ़ोन में डेस्कटॉप ऐप्स को माइक्रोफ़ोन उपयोग करने दें।
+Closing {}	{} बंद हो रहा है
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+Space
+I didn't catch that	मैं वह समझ नहीं पाया
+Install a Windows speech language.	Windows वाणी भाषा इंस्टॉल करें।
+Listening…	सुन रहा हूँ…
+No microphone found.	कोई माइक्रोफ़ोन नहीं मिला।
+Opening {}	{} खुल रहा है
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	"Holmbar" कहें, फिर "open <app>" कहें; वाणी केवल इस PC पर जाँची जाती है
+Skips the wake word and listens for one command	जागृति-शब्द छोड़कर एक आदेश सुनता है
+Turn on Speech in Windows Settings, Privacy and security.	Windows सेटिंग्स, गोपनीयता और सुरक्षा में वाणी चालू करें।
+Voice control	वाणी नियंत्रण
+Voice key	वाणी कुंजी
+Which one? {}	कौन सा? {}
+Voice is on	वाणी चालू है
+Hotkey pressed	हॉटकी दबाई गई
+heard nothing	कुछ नहीं सुना
+Heard: {} ({})	सुना: {} ({})
+High	उच्च
+Medium	मध्यम
+Low	निम्न
+Rejected	अस्वीकृत
+{} (HRESULT {})	{} (HRESULT {})
+Speech recognition couldn't start.	वाक् पहचान शुरू नहीं हो सकी।
+Allow Holmbar to use the microphone in Windows Settings.	Windows सेटिंग्स में Holmbar को माइक्रोफ़ोन उपयोग करने दें।
+Allow apps to use the microphone in Windows Settings.	Windows सेटिंग्स में ऐप्स को माइक्रोफ़ोन उपयोग करने दें।
+Click to open Settings	सेटिंग्स खोलने के लिए क्लिक करें
+
+Application not found. Please check the application name or install it first.	ऐप नहीं मिला। कृपया ऐप का नाम जांचें या पहले इसे इंस्टॉल करें।
+Processing command	कमांड प्रोसेस हो रहा है
+Recovering microphone…	माइक्रोफ़ोन पुनर्स्थापित हो रहा है…
+This application is not currently running.	यह ऐप अभी नहीं चल रहा है।
+Wake word detected	वेक वर्ड पहचान लिया गया

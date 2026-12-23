@@ -15,9 +15,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 pub enum Job {
     Search = 1,
     Screenshot = 2,
+    Voice = 3,
 }
 
-pub const JOBS: [Job; 2] = [Job::Search, Job::Screenshot];
+pub const JOBS: [Job; 3] = [Job::Search, Job::Screenshot, Job::Voice];
 
 impl Job {
     pub fn from_id(id: usize) -> Option<Job> {
@@ -96,7 +97,14 @@ impl fmt::Display for Hotkey {
 impl<'de> Deserialize<'de> for Hotkey {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let s = String::deserialize(d)?;
-        Hotkey::parse(&s).ok_or_else(|| serde::de::Error::custom(format!("unknown keys {s:?}, expected something like \"alt+space\" or \"off\"")))
+        // A value nobody can press must not throw away the whole config.
+        match Hotkey::parse(&s) {
+            Some(k) => Ok(k),
+            None => {
+                crate::log::debug(&format!("hotkey {s:?} is not a key combination: left off"));
+                Ok(Hotkey::default())
+            }
+        }
     }
 }
 
@@ -183,5 +191,21 @@ mod tests {
             assert_eq!(Job::from_id(j as usize), Some(j));
         }
         assert_eq!(Job::from_id(0), None);
+    }
+
+    #[test]
+    fn the_voice_job_is_listed_and_its_keys_parse() {
+        assert!(JOBS.contains(&Job::Voice));
+        assert_eq!(Hotkey::parse("ctrl+alt+h").unwrap().to_string(), "Ctrl+Alt+H");
+        assert_eq!(Hotkey::parse("ctrl+alt+f9").unwrap().to_string(), "Ctrl+Alt+F9");
+    }
+
+    #[test]
+    fn a_hotkey_nobody_can_press_leaves_the_config_loading() {
+        let v: crate::config::VoiceCfg = toml::from_str("enabled = true\nhotkey = \"not a key\"\n").unwrap();
+        assert!(v.enabled);
+        assert_eq!(v.hotkey, Hotkey::default());
+        let ok: crate::config::VoiceCfg = toml::from_str("hotkey = \"ctrl+alt+f9\"\n").unwrap();
+        assert_eq!(ok.hotkey, Hotkey::parse("ctrl+alt+f9").unwrap());
     }
 }
