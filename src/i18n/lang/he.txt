@@ -237,7 +237,6 @@ Holmbar isn't in that folder any more	Holmbar כבר לא נמצא בתיקיי�
 Holmbar needs Windows 11.	Holmbar דורש Windows 11.
 Holmbar's controls on the island, or Windows' quick settings	הפקדים של Holmbar באי, או ההגדרות המהירות של Windows
 Holmbar's own dock	תחנת העגינה של Holmbar
-Hotkey pressed	מקש נלחץ
 How fast the dock moves	באיזו מהירות תחנת העגינה זזה
 How large the app icons are	גודל סמלי היישומים
 How long the pointer rests before it opens	כמה זמן המצביע צריך להישאר לפני שהאי נפתח
@@ -296,7 +295,7 @@ LibreOffice took too long	LibreOffice לקח יותר מדי זמן
 Light	בהיר
 Line on Show desktop	קו ב"הצג את שולחן העבודה"
 Links	קישורים
-Listening for wake word	ממתין למילת ההפעלה
+Listening for Hey Eva	ממתין ל־Hey Eva
 Listening…	מקשיב…
 Live captions	כתוביות חיות
 Loading controls…	טוען פקדים…
@@ -464,6 +463,7 @@ Pinned	מוצמד
 Pinned items are always kept	פריטים מוצמדים נשמרים תמיד
 Player doesn't report progress	הנגן אינו מדווח על התקדמות
 Player to follow	נגן למעקב
+Please repeat, starting with “Hey Eva”.	נא לחזור על הבקשה ולהתחיל ב־Hey Eva.
 Pop up when Windows' banners are off	הצג גם כשהבאנרים של Windows כבויים
 Popup time	משך החלון הקופץ
 Popups	חלונות קופצים
@@ -498,6 +498,7 @@ Removed.	הוסר.
 Removing. Windows may ask for your permission…	מסיר. ייתכן ש-Windows יבקש את הרשאתך…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	השאר את המצביע על האי בראש המסך כדי לפתוח אותו. הוא מופעל עם Windows; את זה ואת כל השאר אפשר לשנות בהגדרות שלו.
 Restart	הפעל מחדש
+Restarts the listener. Say “Hey Eva” to begin.	מתחיל להאזין מחדש. יש לומר Hey Eva כדי להתחיל.
 Right	ימין
 Rose	ורד
 Same as Windows	כמו ב-Windows
@@ -506,8 +507,9 @@ Saved as {}	נשמר בשם {}
 Saved just now	נשמר כרגע
 Saved {} ago	נשמר לפני {}
 Saved.	נשמר.
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	אמרו "Holmbar" ואז "פתח <אפליקציה>"; הדיבור נבדק במחשב זה בלבד
 Say Yes when Windows asks	לחץ "כן" כש-Windows ישאל
+Say “Hey Eva” and your request.	יש לומר Hey Eva ואז את הבקשה.
+Say “Hey Eva” for apps or chat. Only question text goes to chat.	אמרו Hey Eva ליישומים או לצ'אט. רק טקסט השאלה נשלח לצ'אט.
 Screen	מסך
 Screen time	זמן מסך
 Screen {}	מסך {}
@@ -522,7 +524,6 @@ Search on the dock	חיפוש בתחנת העגינה
 Search the web for “{}”	חפש באינטרנט את "{}"
 Second screen only	מסך שני בלבד
 Secured	מאובטח
-Sending to AI…	שולח ל-AI…
 Set up	הגדר
 Setting up	מגדיר
 Settings	הגדרות
@@ -544,7 +545,6 @@ Shrink to a thin line so it never covers tabs	התכווץ לקו דק כדי ל
 Side	צד
 Sign-in options	אפשרויות כניסה
 Size	גודל
-Skips the wake word and listens for one command	דולגת מילת ההערה ומקשיבה לפקודה אחת
 Snow	שלג
 Solid when closed	אטום במצב סגור
 Some files are still in use: {}	חלק מהקבצים עדיין בשימוש: {}

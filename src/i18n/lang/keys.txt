@@ -228,7 +228,6 @@ Holmbar isn't in that folder any more
 Holmbar needs Windows 11.
 Holmbar's controls on the island, or Windows' quick settings
 Holmbar's own dock
-Hotkey pressed
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
@@ -287,7 +286,7 @@ LibreOffice took too long
 Light
 Line on Show desktop
 Links
-Listening for wake word
+Listening for Hey Eva
 Listening…
 Live captions
 Loading controls…
@@ -455,6 +454,7 @@ Pinned
 Pinned items are always kept
 Player doesn't report progress
 Player to follow
+Please repeat, starting with “Hey Eva”.
 Pop up when Windows' banners are off
 Popup time
 Popups
@@ -489,6 +489,7 @@ Removed.
 Removing. Windows may ask for your permission…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
 Restart
+Restarts the listener. Say “Hey Eva” to begin.
 Right
 Rose
 Same as Windows
@@ -497,8 +498,9 @@ Saved as {}
 Saved just now
 Saved {} ago
 Saved.
-Say "Holmbar" then "open <app>"; speech is checked on this PC only
 Say Yes when Windows asks
+Say “Hey Eva” and your request.
+Say “Hey Eva” for apps or chat. Only question text goes to chat.
 Screen
 Screen time
 Screen {}
@@ -513,7 +515,6 @@ Search on the dock
 Search the web for “{}”
 Second screen only
 Secured
-Sending to AI…
 Set up
 Setting up
 Settings
@@ -535,7 +536,6 @@ Shrink to a thin line so it never covers tabs
 Side
 Sign-in options
 Size
-Skips the wake word and listens for one command
 Snow
 Solid when closed
 Some files are still in use: {}

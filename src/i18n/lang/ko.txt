@@ -236,7 +236,6 @@ Holmbar isn't in that folder any more	Holmbar가 더 이상 그 폴더에 없습
 Holmbar needs Windows 11.	Holmbar를 사용하려면 Windows 11이 필요합니다.
 Holmbar's controls on the island, or Windows' quick settings	아일랜드의 Holmbar 컨트롤 또는 Windows 빠른 설정
 Holmbar's own dock	Holmbar 전용 독
-Hotkey pressed	단축키 눌림
 How fast the dock moves	독이 움직이는 속도
 How large the app icons are	앱 아이콘 크기
 How long the pointer rests before it opens	열리기 전 포인터를 올려 둘 시간
@@ -295,7 +294,7 @@ LibreOffice took too long	LibreOffice가 너무 오래 걸렸습니다
 Light	밝게
 Line on Show desktop	바탕 화면 보기의 선
 Links	링크
-Listening for wake word	호출어 대기 중
+Listening for Hey Eva	“Hey Eva” 대기 중
 Listening…	듣는 중…
 Live captions	실시간 자막
 Loading controls…	컨트롤 불러오는 중…
@@ -463,6 +462,7 @@ Pinned	고정됨
 Pinned items are always kept	고정된 항목은 항상 보관됩니다
 Player doesn't report progress	플레이어가 재생 진행률을 제공하지 않습니다
 Player to follow	우선 표시할 플레이어
+Please repeat, starting with “Hey Eva”.	“Hey Eva”로 시작해서 다시 말씀해 주세요.
 Pop up when Windows' banners are off	Windows 알림 배너를 꺼도 팝업 표시
 Popup time	팝업 표시 시간
 Popups	팝업
@@ -497,6 +497,7 @@ Removed.	제거되었습니다.
 Removing. Windows may ask for your permission…	제거 중입니다. Windows에서 권한을 요청할 수 있습니다…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	화면 위쪽의 아일랜드에 포인터를 올리면 열립니다. Windows와 함께 시작되며, 이 옵션을 비롯한 모든 항목은 설정에 있습니다.
 Restart	다시 시작
+Restarts the listener. Say “Hey Eva” to begin.	듣기를 다시 시작합니다. “Hey Eva”라고 말하세요.
 Right	오른쪽
 Rose	로즈
 Same as Windows	Windows와 동일
@@ -505,8 +506,9 @@ Saved as {}	{}(으)로 저장됨
 Saved just now	방금 저장됨
 Saved {} ago	{} 전에 저장됨
 Saved.	저장되었습니다.
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	"Holmbar"이라고 말한 뒤 "<앱> 열기"라고 말하세요. 음성은 이 PC에서만 처리됩니다
 Say Yes when Windows asks	Windows에서 물으면 예를 선택하세요
+Say “Hey Eva” and your request.	“Hey Eva” 다음에 요청을 말하세요.
+Say “Hey Eva” for apps or chat. Only question text goes to chat.	앱이나 채팅은 “Hey Eva”로 시작하세요. 질문 텍스트만 채팅에 전송됩니다.
 Screen	화면
 Screen time	화면 사용 시간
 Screen {}	화면 {}
@@ -521,7 +523,6 @@ Search on the dock	독에 검색 표시
 Search the web for “{}”	웹에서 “{}” 검색
 Second screen only	두 번째 화면만
 Secured	보안
-Sending to AI…	AI로 보내는 중…
 Set up	설정
 Setting up	설정 중
 Settings	설정
@@ -543,7 +544,6 @@ Shrink to a thin line so it never covers tabs	탭을 가리지 않도록 얇은 
 Side	위치
 Sign-in options	로그인 옵션
 Size	크기
-Skips the wake word and listens for one command	깨움말을 건너뛰고 명령 한 마디를 듣습니다
 Snow	눈
 Solid when closed	닫혔을 때 불투명
 Some files are still in use: {}	일부 파일이 아직 사용 중입니다: {}

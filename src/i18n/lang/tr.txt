@@ -236,7 +236,6 @@ Holmbar isn't in that folder any more	Holmbar artık o klasörde değil
 Holmbar needs Windows 11.	Holmbar için Windows 11 gerekir.
 Holmbar's controls on the island, or Windows' quick settings	Adadaki Holmbar denetimleri veya Windows hızlı ayarları
 Holmbar's own dock	Holmbar'ün kendi dock'u
-Hotkey pressed	Kısayol tuşuna basıldı
 How fast the dock moves	Dock'un ne kadar hızlı hareket ettiği
 How large the app icons are	Uygulama simgelerinin boyutu
 How long the pointer rests before it opens	Açılmadan önce işaretçinin ne kadar bekleyeceği
@@ -295,7 +294,7 @@ LibreOffice took too long	LibreOffice çok uzun sürdü
 Light	Açık
 Line on Show desktop	“Masaüstünü göster” çizgisi
 Links	Bağlantılar
-Listening for wake word	Uyandırma sözcüğü bekleniyor
+Listening for Hey Eva	“Hey Eva” bekleniyor
 Listening…	Dinliyorum…
 Live captions	Canlı altyazılar
 Loading controls…	Denetimler yükleniyor…
@@ -463,6 +462,7 @@ Pinned	Sabitlenenler
 Pinned items are always kept	Sabitlenen öğeler her zaman saklanır
 Player doesn't report progress	Oynatıcı ilerleme bilgisi bildirmiyor
 Player to follow	İzlenecek oynatıcı
+Please repeat, starting with “Hey Eva”.	Lütfen “Hey Eva” ile başlayarak tekrarlayın.
 Pop up when Windows' banners are off	Windows bildirim bantları kapalıyken de göster
 Popup time	Açılır pencere süresi
 Popups	Açılır pencereler
@@ -497,6 +497,7 @@ Removed.	Kaldırıldı.
 Removing. Windows may ask for your permission…	Kaldırılıyor. Windows izninizi isteyebilir…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Açmak için işaretçiyi ekranın üstündeki adanın üzerinde bekletin. Windows ile başlar; bu ve diğer her şey Ayarlar'dadır.
 Restart	Yeniden başlat
+Restarts the listener. Say “Hey Eva” to begin.	Dinlemeyi yeniden başlatır. Önce “Hey Eva” deyin.
 Right	Sağ
 Rose	Gül
 Same as Windows	Windows ile aynı
@@ -505,8 +506,9 @@ Saved as {}	{} olarak kaydedildi
 Saved just now	Az önce kaydedildi
 Saved {} ago	{} önce kaydedildi
 Saved.	Kaydedildi.
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	"Holmbar" deyin, ardından "<uygulamayı> aç" deyin; konuşma yalnızca bu bilgisayarda denetlenir
 Say Yes when Windows asks	Windows sorduğunda Evet deyin
+Say “Hey Eva” and your request.	“Hey Eva” deyip isteğinizi söyleyin.
+Say “Hey Eva” for apps or chat. Only question text goes to chat.	Uygulamalar veya sohbet için “Hey Eva” deyin. Sohbete sadece soru metni gönderilir.
 Screen	Ekran
 Screen time	Ekran süresi
 Screen {}	Ekran {}
@@ -521,7 +523,6 @@ Search on the dock	Görev çubuğunda arama
 Search the web for “{}”	Web'de ara: “{}”
 Second screen only	Yalnızca ikinci ekran
 Secured	Güvenli
-Sending to AI…	Yapay zekâya gönderiliyor…
 Set up	Ayarla
 Setting up	Ayarlanıyor
 Settings	Ayarlar
@@ -543,7 +544,6 @@ Shrink to a thin line so it never covers tabs	Sekmelerin üzerini örtmemek içi
 Side	Kenar
 Sign-in options	Oturum açma seçenekleri
 Size	Boyut
-Skips the wake word and listens for one command	Uyandırma sözcüğünü atlar ve tek bir komutu dinler
 Snow	Kar
 Solid when closed	Kapalıyken opak
 Some files are still in use: {}	Bazı dosyalar hâlâ kullanımda: {}

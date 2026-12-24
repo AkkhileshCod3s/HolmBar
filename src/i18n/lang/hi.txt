@@ -236,7 +236,6 @@ Holmbar isn't in that folder any more	Holmbar अब उस फ़ोल्ड�
 Holmbar needs Windows 11.	Holmbar के लिए Windows 11 चाहिए।
 Holmbar's controls on the island, or Windows' quick settings	आइलैंड पर Holmbar के नियंत्रण या Windows की त्वरित सेटिंग्स
 Holmbar's own dock	Holmbar का अपना डॉक
-Hotkey pressed	हॉटकी दबाई गई
 How fast the dock moves	डॉक कितनी तेज़ी से चलता है
 How large the app icons are	ऐप आइकन कितने बड़े हों
 How long the pointer rests before it opens	खुलने से पहले पॉइंटर कितनी देर रुके
@@ -295,7 +294,7 @@ LibreOffice took too long	LibreOffice ने बहुत समय लिया
 Light	हल्का
 Line on Show desktop	डेस्कटॉप दिखाएँ पर लाइन
 Links	लिंक
-Listening for wake word	वेक वर्ड सुन रहा है
+Listening for Hey Eva	“Hey Eva” सुनने के लिए तैयार
 Listening…	सुन रहा हूँ…
 Live captions	लाइव कैप्शन
 Loading controls…	नियंत्रण लोड हो रहे हैं…
@@ -463,6 +462,7 @@ Pinned	पिन किए गए
 Pinned items are always kept	पिन किए गए आइटम हमेशा रखे जाते हैं
 Player doesn't report progress	प्लेयर प्रगति की जानकारी नहीं देता
 Player to follow	पसंदीदा प्लेयर
+Please repeat, starting with “Hey Eva”.	कृपया “Hey Eva” से शुरू करके फिर से बोलें।
 Pop up when Windows' banners are off	Windows के बैनर बंद होने पर भी सूचनाएँ दिखाएँ
 Popup time	पॉपअप समय
 Popups	पॉपअप
@@ -497,6 +497,7 @@ Removed.	हटा दिया गया।
 Removing. Windows may ask for your permission…	हटाया जा रहा है। Windows आपकी अनुमति माँग सकता है…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	इसे खोलने के लिए स्क्रीन के ऊपर आइलैंड पर पॉइंटर रखें। यह Windows के साथ शुरू होता है; यह और बाकी सब इसकी सेटिंग्स में है।
 Restart	पुनः प्रारंभ करें
+Restarts the listener. Say “Hey Eva” to begin.	सुनना फिर शुरू करें। पहले “Hey Eva” बोलें।
 Right	दाएँ
 Rose	गुलाबी
 Same as Windows	Windows के समान
@@ -505,8 +506,9 @@ Saved as {}	{} के रूप में सहेजा गया
 Saved just now	अभी सहेजा गया
 Saved {} ago	{} पहले सहेजा गया
 Saved.	सहेजा गया।
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	"Holmbar" कहें, फिर "open <app>" कहें; वाणी केवल इस PC पर जाँची जाती है
 Say Yes when Windows asks	Windows पूछे तो हाँ चुनें
+Say “Hey Eva” and your request.	“Hey Eva” बोलें और फिर अपनी बात कहें।
+Say “Hey Eva” for apps or chat. Only question text goes to chat.	ऐप या चैट के लिए “Hey Eva” बोलें। चैट में सिर्फ़ सवाल का टेक्स्ट भेजा जाता है।
 Screen	स्क्रीन
 Screen time	स्क्रीन टाइम
 Screen {}	स्क्रीन {}
@@ -521,7 +523,6 @@ Search on the dock	डॉक पर खोज
 Search the web for “{}”	वेब पर “{}” खोजें
 Second screen only	केवल दूसरी स्क्रीन
 Secured	सुरक्षित
-Sending to AI…	AI को भेजा जा रहा है…
 Set up	सेट अप करें
 Setting up	सेट अप हो रहा है
 Settings	सेटिंग्स
@@ -543,7 +544,6 @@ Shrink to a thin line so it never covers tabs	पतली लाइन मे�
 Side	किनारा
 Sign-in options	साइन-इन विकल्प
 Size	आकार
-Skips the wake word and listens for one command	जागृति-शब्द छोड़कर एक आदेश सुनता है
 Snow	बर्फ़
 Solid when closed	बंद होने पर ठोस
 Some files are still in use: {}	कुछ फ़ाइलें अभी भी उपयोग में हैं: {}

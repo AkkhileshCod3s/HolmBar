@@ -236,7 +236,6 @@ Holmbar isn't in that folder any more	Holmbar 已不在该文件夹中
 Holmbar needs Windows 11.	Holmbar 需要 Windows 11。
 Holmbar's controls on the island, or Windows' quick settings	灵动岛上的 Holmbar 控件，或 Windows 快速设置
 Holmbar's own dock	Holmbar 自己的程序坞
-Hotkey pressed	已按下快捷键
 How fast the dock moves	程序坞的移动速度
 How large the app icons are	应用图标的大小
 How long the pointer rests before it opens	指针停留多久后打开
@@ -295,7 +294,7 @@ LibreOffice took too long	LibreOffice 耗时过长
 Light	浅色
 Line on Show desktop	显示桌面上的线条
 Links	链接
-Listening for wake word	正在等待唤醒词
+Listening for Hey Eva	正在等待“Hey Eva”
 Listening…	正在聆听…
 Live captions	实时辅助字幕
 Loading controls…	正在加载控件…
@@ -463,6 +462,7 @@ Pinned	已固定
 Pinned items are always kept	已固定的项目始终保留
 Player doesn't report progress	该播放器未向系统上报进度
 Player to follow	优先显示的播放器
+Please repeat, starting with “Hey Eva”.	请以“Hey Eva”开头再说一次。
 Pop up when Windows' banners are off	关闭 Windows 通知横幅后仍弹出提醒
 Popup time	弹窗时长
 Popups	弹窗
@@ -497,6 +497,7 @@ Removed.	已删除。
 Removing. Windows may ask for your permission…	正在卸载。Windows 可能会请求你的许可…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	将指针停在屏幕顶部的灵动岛上即可打开。它会随 Windows 启动；此项及其他所有选项都在其设置中。
 Restart	重启
+Restarts the listener. Say “Hey Eva” to begin.	重新开始聆听。请先说“Hey Eva”。
 Right	右侧
 Rose	玫瑰
 Same as Windows	与 Windows 相同
@@ -505,8 +506,9 @@ Saved as {}	已另存为 {}
 Saved just now	刚刚已保存
 Saved {} ago	{}前已保存
 Saved.	已保存。
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	先说 "Holmbar"，再说 "打开<应用>"；语音仅在本机处理
 Say Yes when Windows asks	Windows 询问时，请选择“是”
+Say “Hey Eva” and your request.	请说“Hey Eva”，然后说出你的请求。
+Say “Hey Eva” for apps or chat. Only question text goes to chat.	说“Hey Eva”操作应用或聊天。只有问题文字会发送至聊天服务。
 Screen	屏幕
 Screen time	屏幕使用时间
 Screen {}	屏幕 {}
@@ -521,7 +523,6 @@ Search on the dock	程序坞上的搜索
 Search the web for “{}”	在网上搜索“{}”
 Second screen only	仅第二屏幕
 Secured	安全
-Sending to AI…	正在发送给 AI…
 Set up	设置
 Setting up	正在设置
 Settings	设置
@@ -543,7 +544,6 @@ Shrink to a thin line so it never covers tabs	缩成细线，避免遮挡标签�
 Side	位置
 Sign-in options	登录选项
 Size	大小
-Skips the wake word and listens for one command	跳过唤醒词，直接听一条命令
 Snow	雪
 Solid when closed	收起时不透明
 Some files are still in use: {}	部分文件仍在使用中：{}

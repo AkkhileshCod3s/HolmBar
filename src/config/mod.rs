@@ -880,15 +880,15 @@ pub enum WakeConfidence {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct VoiceCfg {
-    /// "Holmbar, open <app>" and the voice key. On by default when the bundled
+    /// "Hey Eva, open <app>" and the voice key. On by default when the bundled
     /// voice files sit beside the exe (`voice\asr`, `voice\kws` and both DLLs),
     /// off otherwise. An explicit value in `config.toml` always wins.
     pub enabled: bool,
-    /// Starts listening straight away, without the wake word.
+    /// Restarts the listener. A wake phrase is still required.
     pub hotkey: Hotkey,
     /// Self-test: short island messages for each voice step. Never logged.
     pub debug: bool,
-    /// How sure the wake word must be; "low" also takes Low, for testing.
+    /// Windows fallback wake threshold; "low" also takes Low, for testing.
     pub wake_confidence: WakeConfidence,
     /// Optional folder holding `sherpa-onnx-c-api.dll` (default: `data\voice`).
     pub sherpa_dir: String,
@@ -896,9 +896,9 @@ pub struct VoiceCfg {
     pub kws_model_dir: String,
     /// Optional folder holding streaming ASR model files (default: `<sherpa_dir>\asr`).
     pub asr_model_dir: String,
-    /// Optional path to `silero_vad.onnx` (default: `<sherpa_dir>\silero_vad.onnx`).
+    /// Accepted for compatibility with old configuration files.
     pub vad_model_path: String,
-    /// Optional folder holding future TTS model files (default: `<sherpa_dir>\tts`).
+    /// Accepted for compatibility with old configuration files.
     pub tts_model_dir: String,
 }
 

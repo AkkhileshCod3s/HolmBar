@@ -236,7 +236,6 @@ Holmbar isn't in that folder any more	Holmbar はそのフォルダーにあり�
 Holmbar needs Windows 11.	Holmbar には Windows 11 が必要です。
 Holmbar's controls on the island, or Windows' quick settings	アイランドの Holmbar コントロール、または Windows のクイック設定
 Holmbar's own dock	Holmbar 独自のドック
-Hotkey pressed	ホットキー押下
 How fast the dock moves	ドックが動く速さ
 How large the app icons are	アプリ アイコンの大きさ
 How long the pointer rests before it opens	開くまでポインターを置いておく時間
@@ -295,7 +294,7 @@ LibreOffice took too long	LibreOffice の処理に時間がかかりすぎまし
 Light	ライト
 Line on Show desktop	デスクトップの表示の線
 Links	リンク
-Listening for wake word	ウェイクワードを待機中
+Listening for Hey Eva	「Hey Eva」を待機中
 Listening…	聞いています…
 Live captions	ライブ キャプション
 Loading controls…	コントロールを読み込み中…
@@ -463,6 +462,7 @@ Pinned	ピン留め済み
 Pinned items are always kept	ピン留めした項目は常に保持されます
 Player doesn't report progress	プレーヤーが再生位置を報告していません
 Player to follow	優先するプレーヤー
+Please repeat, starting with “Hey Eva”.	「Hey Eva」からもう一度話してください。
 Pop up when Windows' banners are off	Windows の通知バナーがオフでもポップアップを表示
 Popup time	ポップアップの表示時間
 Popups	ポップアップ
@@ -497,6 +497,7 @@ Removed.	削除しました。
 Removing. Windows may ask for your permission…	削除しています。Windows から許可を求められる場合があります…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	画面上部のアイランドにポインターを置くと開きます。Windows と一緒に起動します。これを含むすべての項目は設定にあります。
 Restart	再起動
+Restarts the listener. Say “Hey Eva” to begin.	待機を再開します。「Hey Eva」と話しかけてください。
 Right	右
 Rose	ローズ
 Same as Windows	Windows と同じ
@@ -505,8 +506,9 @@ Saved as {}	{} として保存しました
 Saved just now	たった今保存しました
 Saved {} ago	{}前に保存しました
 Saved.	保存しました。
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	「Holmbar」と言ってから「<アプリ>を開いて」と話してください。音声はこのPC上でのみ処理されます
 Say Yes when Windows asks	Windows から確認されたら [はい] を選んでください
+Say “Hey Eva” and your request.	「Hey Eva」に続けて用件を話してください。
+Say “Hey Eva” for apps or chat. Only question text goes to chat.	アプリ操作やチャットには「Hey Eva」。質問のテキストだけをチャットに送信します。
 Screen	画面
 Screen time	スクリーン タイム
 Screen {}	ディスプレイ {}
@@ -521,7 +523,6 @@ Search on the dock	ドックの検索
 Search the web for “{}”	「{}」を Web で検索
 Second screen only	セカンド スクリーンのみ
 Secured	セキュリティ保護あり
-Sending to AI…	AIに送信中…
 Set up	設定する
 Setting up	設定中
 Settings	設定
@@ -543,7 +544,6 @@ Shrink to a thin line so it never covers tabs	細い線に縮めて、タブを�
 Side	位置
 Sign-in options	サインイン オプション
 Size	サイズ
-Skips the wake word and listens for one command	ウェイクワードを省略して1つのコマンドを待ちます
 Snow	雪
 Solid when closed	閉じたときは不透明
 Some files are still in use: {}	一部のファイルはまだ使用中です：{}

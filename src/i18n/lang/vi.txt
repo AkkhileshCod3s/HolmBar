@@ -236,7 +236,6 @@ Holmbar isn't in that folder any more	Holmbar không còn ở trong thư mục �
 Holmbar needs Windows 11.	Holmbar cần Windows 11.
 Holmbar's controls on the island, or Windows' quick settings	Các điều khiển của Holmbar trên island, hoặc cài đặt nhanh của Windows
 Holmbar's own dock	Dock riêng của Holmbar
-Hotkey pressed	Đã nhấn phím nóng
 How fast the dock moves	Tốc độ di chuyển của dock
 How large the app icons are	Kích thước biểu tượng ứng dụng
 How long the pointer rests before it opens	Thời gian con trỏ dừng trước khi mở
@@ -295,7 +294,7 @@ LibreOffice took too long	LibreOffice mất quá nhiều thời gian
 Light	Sáng
 Line on Show desktop	Đường kẻ khi Hiện màn hình nền
 Links	Liên kết
-Listening for wake word	Đang chờ từ đánh thức
+Listening for Hey Eva	Đang chờ “Hey Eva”
 Listening…	Đang nghe…
 Live captions	Phụ đề trực tiếp
 Loading controls…	Đang tải các điều khiển…
@@ -463,6 +462,7 @@ Pinned	Đã ghim
 Pinned items are always kept	Các mục đã ghim luôn được giữ lại
 Player doesn't report progress	Trình phát không báo cáo tiến độ
 Player to follow	Trình phát ưu tiên
+Please repeat, starting with “Hey Eva”.	Vui lòng nói lại, bắt đầu bằng “Hey Eva”.
 Pop up when Windows' banners are off	Vẫn bật lên khi biểu ngữ của Windows đã tắt
 Popup time	Thời gian hiện popup
 Popups	Popup
@@ -497,6 +497,7 @@ Removed.	Đã gỡ.
 Removing. Windows may ask for your permission…	Đang gỡ. Windows có thể xin phép bạn…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Đặt con trỏ lên island ở đầu màn hình để mở nó. Nó chạy cùng Windows; điều đó và mọi thứ khác đều nằm trong Cài đặt của nó.
 Restart	Khởi động lại
+Restarts the listener. Say “Hey Eva” to begin.	Nghe lại từ đầu. Nói “Hey Eva” để bắt đầu.
 Right	Phải
 Rose	Hồng
 Same as Windows	Giống Windows
@@ -505,8 +506,9 @@ Saved as {}	Đã lưu thành {}
 Saved just now	Vừa lưu xong
 Saved {} ago	Đã lưu {} trước
 Saved.	Đã lưu.
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	Nói "Holmbar" rồi "mở <ứng dụng>"; giọng nói chỉ được xử lý trên PC này
 Say Yes when Windows asks	Chọn Có khi Windows hỏi
+Say “Hey Eva” and your request.	Nói “Hey Eva” rồi nêu yêu cầu.
+Say “Hey Eva” for apps or chat. Only question text goes to chat.	Nói “Hey Eva” để dùng ứng dụng hoặc trò chuyện. Chỉ gửi văn bản câu hỏi đến cuộc trò chuyện.
 Screen	Màn hình
 Screen time	Thời gian sử dụng
 Screen {}	Màn hình {}
@@ -521,7 +523,6 @@ Search on the dock	Tìm kiếm trên thanh dock
 Search the web for “{}”	Tìm “{}” trên web
 Second screen only	Chỉ màn hình thứ hai
 Secured	Có bảo mật
-Sending to AI…	Đang gửi tới AI…
 Set up	Thiết lập
 Setting up	Đang thiết lập
 Settings	Cài đặt
@@ -543,7 +544,6 @@ Shrink to a thin line so it never covers tabs	Thu nhỏ thành đường mỏng 
 Side	Cạnh
 Sign-in options	Tùy chọn đăng nhập
 Size	Kích thước
-Skips the wake word and listens for one command	Bỏ qua từ đánh thức và nghe một lệnh
 Snow	Tuyết
 Solid when closed	Không trong suốt khi đóng
 Some files are still in use: {}	Một số tệp vẫn đang được sử dụng: {}

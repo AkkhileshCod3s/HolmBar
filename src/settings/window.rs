@@ -1011,8 +1011,9 @@ impl View {
                     match crate::voice::status() {
                         crate::voice::VoiceStatus::Off => tr("Off").to_string(),
                         crate::voice::VoiceStatus::Starting => tr("Starting…").to_string(),
-                        crate::voice::VoiceStatus::Ready => tr("Listening for wake word").to_string(),
+                        crate::voice::VoiceStatus::Ready => tr("Listening for Hey Eva").to_string(),
                         crate::voice::VoiceStatus::Listening => tr("Listening…").to_string(),
+                        crate::voice::VoiceStatus::Processing => tr("Processing command").to_string(),
                         crate::voice::VoiceStatus::Trouble(msg) => msg,
                     }
                 };

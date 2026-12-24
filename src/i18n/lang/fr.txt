@@ -236,7 +236,6 @@ Holmbar isn't in that folder any more	Holmbar n'est plus dans ce dossier
 Holmbar needs Windows 11.	Holmbar nécessite Windows 11.
 Holmbar's controls on the island, or Windows' quick settings	Les contrôles Holmbar sur l'îlot, ou les paramètres rapides de Windows
 Holmbar's own dock	Le dock de Holmbar
-Hotkey pressed	Touche pressée
 How fast the dock moves	Vitesse de déplacement du dock
 How large the app icons are	Taille des icônes d'application
 How long the pointer rests before it opens	Durée de survol avant l'ouverture
@@ -295,7 +294,7 @@ LibreOffice took too long	LibreOffice a mis trop de temps
 Light	Clair
 Line on Show desktop	Ligne sur Afficher le Bureau
 Links	Liens
-Listening for wake word	En attente du mot d'activation
+Listening for Hey Eva	En attente de « Hey Eva »
 Listening…	J'écoute…
 Live captions	Sous-titres en direct
 Loading controls…	Chargement des contrôles…
@@ -463,6 +462,7 @@ Pinned	Épinglés
 Pinned items are always kept	Les éléments épinglés sont toujours conservés
 Player doesn't report progress	Le lecteur ne transmet pas la progression
 Player to follow	Lecteur préféré
+Please repeat, starting with “Hey Eva”.	Répétez en commençant par « Hey Eva ».
 Pop up when Windows' banners are off	Afficher les alertes même sans bannière Windows
 Popup time	Durée des popups
 Popups	Popups
@@ -497,6 +497,7 @@ Removed.	Supprimé.
 Removing. Windows may ask for your permission…	Suppression. Windows peut vous demander l'autorisation…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Placez le pointeur sur l'îlot en haut de l'écran pour l'ouvrir. Il démarre avec Windows ; ce réglage et tous les autres sont dans ses Paramètres.
 Restart	Redémarrer
+Restarts the listener. Say “Hey Eva” to begin.	Relance l’écoute. Dites « Hey Eva » pour commencer.
 Right	Droite
 Rose	Rose
 Same as Windows	Comme Windows
@@ -505,8 +506,9 @@ Saved as {}	Enregistré sous {}
 Saved just now	Enregistré à l'instant
 Saved {} ago	Enregistré il y a {}
 Saved.	Enregistré.
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	Dites « Holmbar » puis « ouvre <app> » ; la parole est vérifiée sur ce PC uniquement
 Say Yes when Windows asks	Répondez Oui quand Windows le demande
+Say “Hey Eva” and your request.	Dites « Hey Eva » puis votre demande.
+Say “Hey Eva” for apps or chat. Only question text goes to chat.	Dites « Hey Eva » pour les applis ou le chat. Seul le texte de la question est envoyé.
 Screen	Écran
 Screen time	Temps d'écran
 Screen {}	Écran {}
@@ -521,7 +523,6 @@ Search on the dock	Recherche sur le dock
 Search the web for “{}”	Rechercher « {} » sur le web
 Second screen only	Deuxième écran uniquement
 Secured	Sécurisé
-Sending to AI…	Envoi à l'IA…
 Set up	Configurer
 Setting up	Configuration
 Settings	Paramètres
@@ -543,7 +544,6 @@ Shrink to a thin line so it never covers tabs	Se réduit à une fine ligne pour 
 Side	Côté
 Sign-in options	Options de connexion
 Size	Taille
-Skips the wake word and listens for one command	Ignore le mot d'activation et écoute une commande
 Snow	Neige
 Solid when closed	Opaque une fois fermé
 Some files are still in use: {}	Certains fichiers sont encore utilisés : {}
