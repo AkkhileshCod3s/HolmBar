@@ -523,7 +523,7 @@ pub fn launch(app: &AppEntry) -> bool {
                         PathBuf::from(dir).join("explorer.exe").to_string_lossy().into_owned()
                     }
                     exe => {
-                        let name = if exe == "powershell.exe" { r"WindowsPowerShell1.0\powershell.exe" } else { exe };
+                        let name = if exe == "powershell.exe" { r"WindowsPowerShell\v1.0\powershell.exe" } else { exe };
                         let Some(path) = crate::controls::system::system32(name) else { return false };
                         path
                     }
@@ -571,6 +571,37 @@ pub fn close_app(app: &RunningApp) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "launches a disposable window built by scripts/test-voice-window.ps1"]
+    fn live_voice_window() {
+        use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+        use windows::Win32::UI::WindowsAndMessaging::FindWindowW;
+        unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok().unwrap(); }
+        let dir = std::env::current_dir().unwrap().join(".tmp");
+        let path = dir.join("EvaTestWindow.exe");
+        let marker = dir.join("EvaTestWindow.closed");
+        assert!(!marker.exists());
+        let app = AppEntry { name: "EvaTestWindow".into(), target: LaunchTarget::Path(path.clone()), hints: vec![] };
+        assert!(launch(&app));
+        let wait = || std::thread::sleep(std::time::Duration::from_millis(50));
+        for _ in 0..120 {
+            let found = unsafe { FindWindowW(None, windows::core::w!("HolmBar test 564CB226")) };
+            if let Ok(hwnd) = found {
+                let running = RunningApp {
+                    name: app.name, exe: path.display().to_string(), hints: vec![], windows: vec![hwnd.0 as isize],
+                };
+                assert_eq!(close_app(&running), 1);
+                break;
+            }
+            wait();
+        }
+        for _ in 0..100 {
+            if marker.exists() { return; }
+            wait();
+        }
+        panic!("The test window did not acknowledge the close request");
+    }
 
     #[test]
     fn app_commands_prefer_running_apps_and_never_launch_on_close() {

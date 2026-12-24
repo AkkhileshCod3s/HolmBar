@@ -10,6 +10,9 @@ const CLOSE_PHRASES: &[&str] = &["shut down", "close out", "exit out of", "exit 
 const FILLER_WORDS: &[&str] = &["please", "the", "app", "application", "program", "my", "me", "now"];
 const LEADING_NOISE: &[&str] = &[
     "am can you",
+    "um can you",
+    "can you just",
+    "just",
     "i want you to",
     "i would like to",
     "could you please",
@@ -474,7 +477,7 @@ pub fn command_phrases(installed: &[String], running: &[String], cap: usize) -> 
             if too_short {
                 norm == alias_norm
             } else {
-                norm.contains(target)
+                norm == normalise(target)
             }
         })
     };
@@ -646,6 +649,7 @@ mod tests {
                 "open vscode",
                 "open vs code",
                 "open code",
+                "open notepadpp",
             ]
         );
     }
