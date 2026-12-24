@@ -218,6 +218,31 @@ fn incomplete_requests_are_not_questions() {
     assert!(clear_request("what is a rainbow"));
 }
 
+/// A garbled command can look like a few words of free-form dictation.
+/// In that case ask again locally instead of sending the fragment to chat.
+pub fn unclear_action(words: &str) -> bool {
+    let parts: Vec<_> = words.split_whitespace().collect();
+    let Some(&first) = parts.first() else { return true };
+    if matches!(first, "what" | "where" | "when" | "why" | "how" | "who" | "which" | "is" | "does"
+        | "can" | "should" | "could" | "explain" | "translate" | "describe" | "tell" | "write")
+        || parts.contains(&"vs") || parts.contains(&"versus") {
+        return false;
+    }
+    let last = *parts.last().unwrap();
+    if matches!(last, "karo" | "khol" | "coldo" | "bangaro" | "bungaro") {
+        return true;
+    }
+    if parts.len() > 6 { return false; }
+    let verb = |w: &str| OPEN_VERBS.contains(&w) || CLOSE_VERBS.contains(&w);
+    if matches!(first, "opened" | "closed" | "opening" | "closing" | "launched" | "started") ||
+        (!verb(first) && parts.iter().any(|w| verb(w))) {
+        return true;
+    }
+    let app_first = APP_ALIASES.iter().any(|&(alias, _)| alias == first);
+    app_first && (parts.len() == 1 || parts.len() <= 3 &&
+        (last.starts_with("band") || last.starts_with("khol") || last.ends_with("do") || last.ends_with("aro") || last.ends_with("mo")))
+}
+
 /// Parses a spoken phrase into an open or close command, or `None` if unrecognised.
 pub fn parse(text: &str) -> Option<Command> {
     let norm = normalise(text);

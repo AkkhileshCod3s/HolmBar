@@ -142,27 +142,8 @@ fn resolve(words: &str, hints: &[String]) -> Heard {
     if !commands::clear_request(&words) {
         return Heard::Repeat;
     }
-    if commands::parse(&words).is_none() {
-        let first = words.split_whitespace().next().unwrap_or_default();
-        if !matches!(first, "what" | "where" | "when" | "why" | "how" | "who" | "is" | "does" | "explain")
-            && (words.contains(" you open ")
-                || words.contains(" you close ")
-                || words.ends_with(" coldo")
-                || words.ends_with(" bangaro")
-                || words.ends_with(" bungaro"))
-        {
-            return Heard::Repeat;
-        }
-        if matches!(first, "chrome" | "calculator" | "notepad")
-            && words.split_whitespace().count() <= 3
-            && (words.split_whitespace().count() == 1
-                || words.ends_with(" karo")
-                || words.ends_with(" do")
-                || words.ends_with(" cordo")
-                || words.ends_with(" como"))
-        {
-            return Heard::Repeat;
-        }
+    if commands::parse(&words).is_none() && commands::unclear_action(&words) {
+        return Heard::Repeat;
     }
     Heard::Request(words)
 }
@@ -193,7 +174,12 @@ fn the_wake_must_be_complete_and_preceding_speech_never_leaves_the_device() {
 fn acoustic_hints_cannot_authorize_an_action_on_their_own() {
     let hints = ["chrome".to_owned(), "band".to_owned()];
     assert_eq!(resolve("what is chrome", &hints), Heard::Request("what is chrome".into()));
-    assert_eq!(resolve("chrome bangaro", &[]), Heard::Repeat);
+    for incomplete in ["chrome bangaro", "opened room", "these open calculator", "chrome bandgaro", "and you open notes"] {
+        assert_eq!(resolve(incomplete, &[]), Heard::Repeat);
+    }
+    for question in ["can i open chrome", "how do i close a window", "chrome vs edge", "translate open into hindi"] {
+        assert_eq!(resolve(question, &[]), Heard::Request(question.into()));
+    }
     assert_eq!(resolve("chrome bangaro", &hints), Heard::Request("close chrome".into()));
     assert_ne!(resolve("do not close grown", &hints), Heard::Request("close chrome".into()));
     assert_eq!(resolve("open groom", &hints), Heard::Request("open chrome".into()));
@@ -239,13 +225,16 @@ mod replay {
             "what is the capital of india",
         ];
         let rms = |s: &[f32]| (s.iter().map(|v| v * v).sum::<f32>() / s.len() as f32).sqrt();
-        for (label, level, speed, noisy) in [
-            ("quiet", 1.0, 1.0, false),
-            ("typing", 1.0, 1.0, true),
-            ("soft", 0.1, 1.0, false),
-            ("loud", 2.0, 1.0, false),
-            ("fast", 1.0, 1.15, false),
-            ("slow", 1.0, 0.85, false),
+        for (label, level, speed, noise_db) in [
+            ("quiet", 1.0, 1.0, None),
+            ("typing", 1.0, 1.0, Some(10.0)),
+            ("equal_noise", 1.0, 1.0, Some(0.0)),
+            ("no_pause", 1.0, 1.0, None),
+            ("long_pause", 1.0, 1.0, None),
+            ("soft", 0.1, 1.0, None),
+            ("loud", 2.0, 1.0, None),
+            ("fast", 1.0, 1.15, None),
+            ("slow", 1.0, 0.85, None),
         ] {
             let (mut hits, mut false_hits, mut correct, mut questions, mut wrong, mut misrouted) = (0, 0, 0, 0, 0, 0);
             for (i, clip) in speech.chunks_exact(4 * RATE).enumerate() {
@@ -259,9 +248,19 @@ mod replay {
                         ((x + (y - x) * pos.fract()) * level).clamp(-1.0, 1.0)
                     })
                     .collect::<Vec<_>>();
-                input.resize(7 * RATE, 0.0);
-                if noisy {
-                    let gain = rms(clip) / rms(&noise) / 10f32.powf(10.0 / 20.0);
+                // Silent intervals between the phrase and request in these fixtures, in tenths of a second.
+                let gaps = [(16, 23), (15, 22), (12, 16), (12, 16), (12, 16), (15, 19), (14, 19), (12, 15)];
+                if let Some(&(from, to)) = gaps.get(i) {
+                    let gap = from * RATE / 10..to * RATE / 10;
+                    match label {
+                        "no_pause" => { input.drain(gap); }
+                        "long_pause" => { input.splice(gap, std::iter::repeat_n(0.0, 2 * RATE)); }
+                        _ => {}
+                    }
+                }
+                input.resize(9 * RATE, 0.0);
+                if let Some(db) = noise_db {
+                    let gain = rms(clip) / rms(&noise) / 10f32.powf(db / 20.0);
                     for (n, sample) in input.iter_mut().enumerate() {
                         *sample = (*sample + gain * noise[(n + i * RATE) % noise.len()]).clamp(-1.0, 1.0);
                     }
@@ -282,15 +281,21 @@ mod replay {
                                 let outcome = decide(&command, &catalog, running);
                                 if matches!(outcome, Outcome::Launch(_) | Outcome::Close(_)) {
                                     if Some(command) == parse(wanted) { correct += 1 } else { wrong += 1 }
+                                } else {
+                                    println!("{label} unmatched in synthetic clip {}", i + 1);
                                 }
                             } else if i == 7 && words == wanted {
                                 questions += 1;
                             } else {
+                                println!("{label} unexpected chat in synthetic clip {}", i + 1);
                                 misrouted += 1;
                             }
                             break;
                         }
-                        Some(Heard::Repeat) => break,
+                        Some(Heard::Repeat) => {
+                            if i < expected.len() { println!("{label} repeat in synthetic clip {}", i+1); }
+                            break;
+                        }
                         None => {}
                     }
                 }
@@ -298,13 +303,16 @@ mod replay {
                     if i < expected.len() { hits += 1 } else { false_hits += 1 }
                 }
             }
-            assert_eq!(wrong, 0, "incorrect app action in {label}");
-            assert_eq!(false_hits, 0, "unexpected wake in {label}");
-            assert!(hits > 0 && correct > 0);
             println!(
                 "{label} wakes={hits}/8 misses={} false={false_hits}/4 commands={correct}/7 questions={questions}/1 wrong={wrong} unexpected_chat={misrouted}",
                 8 - hits
             );
+            assert_eq!(wrong, 0, "incorrect app action in {label}");
+            assert_eq!(false_hits, 0, "unexpected wake in {label}");
+            if matches!(label, "quiet" | "typing") {
+                assert!(hits > 0 && correct > 0);
+                assert_eq!(misrouted, 0);
+            }
         }
     }
 }

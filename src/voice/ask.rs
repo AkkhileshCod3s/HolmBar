@@ -53,7 +53,7 @@ pub fn ask_ai(question: &str) -> Result<String, String> {
     }];
     let prepared = providers::prepare(provider, key, &choice.model, base_url, &messages)?;
     let has_saved_key = entry.is_some_and(|e| !e.key.trim().is_empty());
-    send(&prepared, choice.id == providers::OLLAMA && !has_saved_key, std::time::Duration::from_secs(25))
+    send(&prepared, choice.id == providers::OLLAMA && !has_saved_key, std::time::Duration::from_secs(14))
 }
 
 fn send(prepared: &providers::Prepared, local: bool, timeout: std::time::Duration) -> Result<String, String> {
