@@ -431,6 +431,15 @@ fn cstr_path(p: &Path) -> Result<CString, String> {
     CString::new(p.to_string_lossy().as_bytes()).map_err(|_| format!("invalid path: {}", p.display()))
 }
 
+// Acoustic hints run only after wake and never authorize an action alone.
+// Spot the verb independently so a reset on the app name cannot lose it.
+const APP_HINTS: &CStr = c"▁O P EN ▁ CH RO ME :4 #0.04 @chrome/▁C LO SE ▁ CH RO ME :4 #0.04 @chrome/\
+                       ▁ CH RO ME :5 #0.04 @chrome/▁C H RO ME :5 #0.04 @chrome/\
+                       ▁NOT E P AD :5 #0.04 @notepad/▁NO T P AD :5 #0.04 @notepad/\
+                       ▁NO T E P AD :5 #0.04 @notepad/▁C AL C UL AT OR :4 #0.06 @calculator";
+const VERB_HINTS: &CStr = c"▁COL D O :5 #0.04 @khol/▁BA NG AR O :5 #0.04 @band/\
+                       ▁K H OL ▁DO :5 #0.04 @khol/▁BA ND ▁K AR O :5 #0.04 @band";
+
 /// Fully initialised offline `sherpa-onnx` engine holding lightweight KWS,
 /// lazily loaded streaming ASR.
 pub struct SherpaEngine {
@@ -440,8 +449,7 @@ pub struct SherpaEngine {
     asr_tokens: PathBuf,
     kws: *mut c_void,
     kws_stream: *mut c_void,
-    hints_stream: *mut c_void,
-    verb_stream: *mut c_void,
+    hints: [*mut c_void; 6],
     rec: *mut c_void,
     rec_stream: *mut c_void,
 }
@@ -528,17 +536,6 @@ impl SherpaEngine {
             unsafe { (api.destroy_kws)(kws) };
             return Err("SherpaOnnxCreateKeywordStream returned null".into());
         }
-        // Acoustic hints run only after wake and never authorize an action alone.
-        let hints = c"▁O P EN ▁ CH RO ME :4 #0.04 @chrome/▁C LO SE ▁ CH RO ME :4 #0.04 @chrome/\
-                       ▁ CH RO ME :5 #0.04 @chrome/▁C H RO ME :5 #0.04 @chrome/\
-                       ▁NOT E P AD :5 #0.04 @notepad/▁NO T P AD :5 #0.04 @notepad/\
-                       ▁NO T E P AD :5 #0.04 @notepad/▁C AL C UL AT OR :4 #0.06 @calculator";
-        let hints_stream = unsafe { (api.command_stream)(kws, hints.as_ptr()) };
-        // Detect the next verb independently so the app-name reset can't eat it.
-        let verbs = c"▁COL D O :5 #0.04 @khol/▁BA NG AR O :5 #0.04 @band/\
-                       ▁K H OL ▁DO :5 #0.04 @khol/▁BA ND ▁K AR O :5 #0.04 @band";
-        let verb_stream = unsafe { (api.command_stream)(kws, verbs.as_ptr()) };
-
         Ok(Self {
             api,
             hw,
@@ -546,8 +543,7 @@ impl SherpaEngine {
             asr_tokens,
             kws,
             kws_stream,
-            hints_stream,
-            verb_stream,
+            hints: [ptr::null_mut(); 6],
             rec: ptr::null_mut(),
             rec_stream: ptr::null_mut(),
         })
@@ -679,7 +675,7 @@ impl SherpaEngine {
     }
 
     pub fn accept_hints(&mut self, samples: &[f32], hints: &mut Vec<String>) {
-        for stream in [self.hints_stream, self.verb_stream] {
+        for stream in self.hints {
             if !stream.is_null() && let Some(hint) = self.spot(stream, samples)
                 && hint != "eva" && !hints.contains(&hint) {
                 hints.push(hint);
@@ -788,11 +784,20 @@ impl SherpaEngine {
             } else {
                 (self.api.reset_kws_stream)(self.kws, self.kws_stream);
             }
-            if !self.hints_stream.is_null() {
-                (self.api.reset_kws_stream)(self.kws, self.hints_stream);
-            }
-            if !self.verb_stream.is_null() {
-                (self.api.reset_kws_stream)(self.kws, self.verb_stream);
+            // A keyword reset leaves acoustic context behind. Replace each
+            // feature buffer so old hints can't affect a later request.
+            // Decode each hint with staggered frame alignments to handle
+            // syllables straddling a chunk boundary. Only runs after a wake.
+            for (i, slot) in self.hints.iter_mut().enumerate() {
+                if !slot.is_null() {
+                    (self.api.destroy_stream)(*slot);
+                }
+                let phrases = if i % 2 == 0 { APP_HINTS } else { VERB_HINTS };
+                *slot = (self.api.command_stream)(self.kws, phrases.as_ptr());
+                if i >= 2 && !slot.is_null() {
+                    let silence = [0.0f32; 2560];
+                    (self.api.accept_waveform)(*slot, 16_000, silence.as_ptr(), (i / 2 * 1280) as c_int);
+                }
             }
         }
     }
@@ -807,11 +812,10 @@ impl Drop for SherpaEngine {
             if !self.rec.is_null() {
                 (self.api.destroy_rec)(self.rec);
             }
-            if !self.hints_stream.is_null() {
-                (self.api.destroy_stream)(self.hints_stream);
-            }
-            if !self.verb_stream.is_null() {
-                (self.api.destroy_stream)(self.verb_stream);
+            for stream in self.hints {
+                if !stream.is_null() {
+                    (self.api.destroy_stream)(stream);
+                }
             }
             if !self.kws_stream.is_null() {
                 (self.api.destroy_stream)(self.kws_stream);
@@ -836,7 +840,8 @@ mod tests {
         assert_eq!(paths.root(), beside_exe().join("voice"));
         let mut engine = SherpaEngine::try_load(&paths).unwrap();
         engine.ensure_asr().unwrap();
-        assert!(!engine.hints_stream.is_null() && !engine.verb_stream.is_null());
+        engine.reset_wake();
+        assert!(engine.hints.iter().all(|s| !s.is_null()));
     }
 
     #[test]
