@@ -9,7 +9,8 @@ use std::time::Duration;
 use windows::Foundation::Collections::IIterable;
 use windows::Foundation::TimeSpan;
 use windows::Media::SpeechRecognition::{
-    SpeechRecognitionConfidence, SpeechRecognitionListConstraint, SpeechRecognitionResult, SpeechRecognitionResultStatus, SpeechRecognizer,
+    SpeechRecognitionConfidence, SpeechRecognitionListConstraint, SpeechRecognitionResult, SpeechRecognitionResultStatus,
+    SpeechRecognizer,
 };
 use windows::Win32::Media::Audio::{IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eConsole};
 use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
@@ -237,7 +238,9 @@ fn debug_result(tx: &EventSender, res: &SpeechRecognitionResult) {
 /// True when Windows has a capture device to open.
 fn has_microphone() -> bool {
     unsafe {
-        let Ok(devices): Result<IMMDeviceEnumerator, Error> = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) else { return false };
+        let Ok(devices): Result<IMMDeviceEnumerator, Error> = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) else {
+            return false;
+        };
         devices.GetDefaultAudioEndpoint(eCapture, eConsole).is_ok()
     }
 }
@@ -369,7 +372,7 @@ fn worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, cancel_slot: &Cance
     match SherpaEngine::try_load(paths) {
         Ok(mut engine) => {
             log::debug("voice: using sherpa-onnx offline backend");
-            sherpa_worker(crx, tx, t, &mut engine);
+            sherpa_worker(crx, tx, t, &mut engine, paths);
             return;
         }
         Err(_) => {
@@ -426,7 +429,10 @@ fn say(tx: &EventSender, text: &str, hold: bool) {
 
 /// Open and warm both models before starting capture. A first request mustn't
 /// lose words while the recognizer loads, or touch a null stream after a retry.
-fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut SherpaEngine) {
+fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut SherpaEngine, paths: &SherpaPaths) {
+    use super::whisper;
+    let root = paths.dll_path().parent().unwrap().join("whisper");
+    let mut decoder = whisper::Decoder::start(&root, whisper::SMALL);
     let mut failures = 0u32;
     let mut pcm = Vec::with_capacity(4096);
     let mut listener = Listener::default();
@@ -493,8 +499,29 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
                     }
                     last_packet = std::time::Instant::now();
                 }
+                let mut decoded = false;
                 for chunk in pcm.chunks_mut(640) {
-                    match listener.feed(engine, chunk) {
+                    let mut event = listener.feed(engine, chunk);
+                    if listener.confirmed_wake
+                        && matches!(event, Some(Input::Request(_) | Input::Repeat))
+                        && let Some(worker) = decoder.as_mut()
+                    {
+                        tx.send(AppEvent::Voice(crate::voice::News::Processing));
+                        decoded = true;
+                        event = match whisper::refine(&mut listener, event.unwrap(), worker) {
+                            Some(result) => Some(result),
+                            None => {
+                                decoder = None;
+                                trace(t.debug, "", "whisper", "", "worker unavailable");
+                                Some(Input::Repeat)
+                            }
+                        };
+                    }
+                    if listener.confirmed_wake && event.is_some() {
+                        listener.audio = Vec::new();
+                        listener.confirmed_wake = false;
+                    }
+                    match event {
                         None => {}
                         Some(Input::Listening) => {
                             trace(t.debug, "", "wake", "", "listening");
@@ -535,7 +562,7 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
                                     say(tx, &state::said_text(&Said::Missed), true);
                                     continue;
                                 };
-                                if uncertain || commands::parse(heard).as_ref() != Some(&cmd) {
+                                if listener.check || uncertain || commands::parse(heard).as_ref() != Some(&cmd) {
                                     trace(t.debug, heard, verb(&cmd), target.name(), "awaiting confirmation");
                                     say(
                                         tx,
@@ -558,12 +585,19 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
                         }
                     }
                 }
+                if decoded {
+                    // Discard packets queued during inference, never replay a stale request.
+                    if mic.read_16k_mono(&mut pcm).is_err() {
+                        break;
+                    }
+                    last_packet = std::time::Instant::now();
+                }
                 std::thread::sleep(Duration::from_millis(30));
             }
         }
         if failures == 0 {
-            let trouble =
-                mic_consent_trouble().unwrap_or_else(|| Trouble { text: tr("Recovering microphone…").into(), settings: SOUND_SETTINGS });
+            let trouble = mic_consent_trouble()
+                .unwrap_or_else(|| Trouble { text: tr("Recovering microphone…").into(), settings: SOUND_SETTINGS });
             tx.send(AppEvent::Voice(crate::voice::News::Trouble(trouble)));
         }
         if matches!(wait_for_recovery(crx, recovery_delay(failures)), WaitEnd::Stop) {
@@ -630,7 +664,12 @@ fn an_uncertain_target_needs_a_fresh_explicit_confirmation() {
     let mut proposal = Proposal {
         when: std::time::Instant::now(),
         cmd: Command::Close("calculator".into()),
-        target: Target::Close(apps::RunningApp { name: "Calculator".into(), exe: "calc.exe".into(), windows: vec![1], hints: vec![] }),
+        target: Target::Close(apps::RunningApp {
+            name: "Calculator".into(),
+            exe: "calc.exe".into(),
+            windows: vec![1],
+            hints: vec![],
+        }),
     };
     assert!(proposal.accepts("confirm"));
     for no in ["yes", "cancel", "do not confirm", "confirm chrome"] {
@@ -687,7 +726,7 @@ fn execute(crx: &Receiver<Ctrl>, target: &Target, debug: bool, heard: &str) -> S
 
 // Only fixed command vocabulary and words in the selected display name may
 // appear in a diagnostic. Never write a free-form transcript, path or reply.
-fn diagnostic(heard: &str, intent: &str, name: &str, result: &str) -> String {
+pub(super) fn diagnostic(heard: &str, intent: &str, name: &str, result: &str) -> String {
     let name = if name.len() > 80
         || name.contains(['\\', '/', ':', '@', '\n', '\r'])
         || name.split_whitespace().any(|w| w.len() > 22 || w.starts_with("sk-"))
@@ -734,6 +773,8 @@ fn diagnostic(heard: &str, intent: &str, name: &str, result: &str) -> String {
                         | "band"
                         | "karo"
                         | "kar"
+                        | "koldo"
+                        | "koldu"
                         | "coldo"
                         | "bangaro"
                         | "bandgaro"
@@ -860,7 +901,10 @@ fn wake_phase(
                     if next.phase == Phase::Listening {
                         log::debug("voice: wake word heard");
                         if t.debug {
-                            tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Wake word detected").into(), hold: false }));
+                            tx.send(AppEvent::Voice(crate::voice::News::Said {
+                                text: tr("Wake word detected").into(),
+                                hold: false,
+                            }));
                         }
                         *st = next;
                         return Ok(WakeEnd::WakeWord);
@@ -1319,10 +1363,13 @@ fn real_catalog_and_calculator() {
     })
     .unwrap();
     engine.ensure_asr().unwrap();
+    let mut decoder =
+        super::whisper::Decoder::start(&std::env::current_dir().unwrap().join("app/voice/whisper"), super::whisper::SMALL).unwrap();
     let mut from_audio = |index: usize| {
         let mut input = vec![0.0; 48000];
-        input
-            .extend(bytes[index * 128000..(index + 1) * 128000].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0));
+        input.extend(
+            bytes[index * 128000..(index + 1) * 128000].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0),
+        );
         input.resize(160000, 0.0);
         let mut listener = Listener::default();
         listener.reset(&mut engine);
@@ -1330,7 +1377,15 @@ fn real_catalog_and_calculator() {
         for pcm in input.chunks_mut(480) {
             match listener.feed(&mut engine, pcm) {
                 Some(Input::Listening) => woke = true,
-                Some(Input::Request(words)) if woke && words == listener.last => return catalog_request(&words),
+                Some(event) if woke => {
+                    if let Input::Request(words) = super::whisper::refine(&mut listener, event, &mut decoder).unwrap()
+                        && !listener.check
+                        && words == listener.last
+                    {
+                        return catalog_request(&words);
+                    }
+                    return None;
+                }
                 _ => {}
             }
         }
@@ -1359,7 +1414,8 @@ fn real_catalog_and_calculator() {
     let hints: Vec<_> = now.iter().map(|a| a.hints.as_slice()).collect();
 
     let outcome = apps::decide_with_hints(&close, &[], &[], &names, &hints);
-    let exact = matches!(outcome, apps::Outcome::Close(ref n) if *n == fresh.name && now.iter().filter(|a| a.name == *n).count()==1);
+    let exact =
+        matches!(outcome, apps::Outcome::Close(ref n) if *n == fresh.name && now.iter().filter(|a| a.name == *n).count()==1);
     println!("close matched new window={exact}");
     let selected = resolve_target(&close);
     if let Some((target, false)) = selected

@@ -19,6 +19,10 @@ pub enum Heard {
 #[derive(Default)]
 pub struct Listener {
     pub last: String,
+    pub audio: Vec<f32>,
+    pub separate: bool,
+    pub confirmed_wake: bool,
+    pub check: bool,
     level: Level,
     history: VecDeque<f32>,
     elapsed: usize,
@@ -42,16 +46,20 @@ impl Listener {
             self.history.extend(pcm.iter().copied());
             self.history.drain(..self.history.len().saturating_sub(HISTORY));
             self.offset_only = engine.accept_wake(pcm)?;
+            self.audio.clear();
+            self.confirmed_wake = false;
+            self.check = false;
             engine.reset_command();
             self.elapsed = 1;
             engine.accept_command(self.history.make_contiguous());
             for c in self.history.make_contiguous().chunks(640) {
                 engine.accept_hints(c, &mut self.hints);
             }
-            self.history.clear();
+            self.audio.extend(self.history.drain(..));
             return None;
         }
 
+        self.audio.extend_from_slice(pcm);
         engine.accept_hints(pcm, &mut self.hints);
         self.elapsed += pcm.len();
         if self.elapsed >= LIMIT {
@@ -82,6 +90,7 @@ impl Listener {
         if stable && request == Some("") && !self.verified {
             // A deliberate pause after "Hey Eva" is fine. Allow one more turn.
             self.verified = true;
+            self.audio.clear();
             self.partial.clear();
             self.stable = 0;
             return None;
@@ -111,7 +120,12 @@ impl Listener {
             }
             other => other,
         };
+        let audio = std::mem::take(&mut self.audio);
+        let separate = self.verified;
         self.reset(engine);
+        self.audio = audio;
+        self.separate = separate;
+        self.confirmed_wake = request.is_some();
         self.last = request.unwrap_or_default().to_owned();
         Some(outcome)
     }
@@ -182,7 +196,7 @@ fn resolve(words: &str, hints: &[String]) -> Heard {
 
 // These spellings are accepted only AFTER an acoustic Hey Eva hit. Requiring
 // the wake at the beginning keeps earlier conversation out of a chat request.
-fn after_keyword(text: &str) -> Option<&str> {
+pub(super) fn after_keyword(text: &str) -> Option<&str> {
     for phrase in ["hey eva", "he eva", "hey iva", "he iva"] {
         if text == phrase {
             return Some("");
