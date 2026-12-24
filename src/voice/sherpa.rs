@@ -43,7 +43,6 @@ pub struct HardwareProfile {
     pub prefer_int8_asr: bool,
     pub kws_threads: c_int,
     pub asr_threads: c_int,
-    pub tts_threads: c_int,
     pub max_active_paths: c_int,
 }
 
@@ -64,12 +63,12 @@ impl HardwareProfile {
             HardwareTier::Balanced
         };
 
-        let (prefer_int8_asr, asr_threads, tts_threads, max_active_paths) = match tier {
-            HardwareTier::Low => (true, 1, 1, 2),
-            HardwareTier::Balanced => (true, 2, 1, 4),
+        let (prefer_int8_asr, asr_threads, max_active_paths) = match tier {
+            HardwareTier::Low => (true, 1, 2),
+            HardwareTier::Balanced => (true, 2, 4),
             // Prefer full-precision fp32 on High tier when installed for better
             // accuracy on fast/fluent speech; falls back to int8 automatically.
-            HardwareTier::High => (false, (cores / 2).clamp(2, 4) as c_int, 2, 4),
+            HardwareTier::High => (false, (cores / 2).clamp(2, 4) as c_int, 4),
         };
 
         Self {
@@ -81,7 +80,6 @@ impl HardwareProfile {
             // Wake-word monitoring stays lightweight (1 thread, int8 preferred) on every PC.
             kws_threads: 1,
             asr_threads,
-            tts_threads,
             max_active_paths,
         }
     }
@@ -105,8 +103,6 @@ pub struct SherpaPaths {
     pub sherpa_dir: String,
     pub kws_model_dir: String,
     pub asr_model_dir: String,
-    pub vad_model_path: String,
-    pub tts_model_dir: String,
 }
 
 impl SherpaPaths {
@@ -135,14 +131,6 @@ impl SherpaPaths {
 
     pub fn asr_dir(&self) -> PathBuf {
         self.resolve(&self.asr_model_dir, "asr")
-    }
-
-    pub fn vad_path(&self) -> PathBuf {
-        self.resolve(&self.vad_model_path, "silero_vad.onnx")
-    }
-
-    pub fn tts_dir(&self) -> PathBuf {
-        self.resolve(&self.tts_model_dir, "tts")
     }
 
     /// Validates that required runtime and default model files exist before
@@ -298,46 +286,6 @@ struct KeywordSpotterConfig {
 }
 
 #[repr(C)]
-struct SileroVadModelConfig {
-    model: *const c_char,
-    threshold: c_float,
-    min_silence_duration: c_float,
-    min_speech_duration: c_float,
-    window_size: c_int,
-    max_speech_duration: c_float,
-}
-
-#[repr(C)]
-struct TenVadModelConfig {
-    model: *const c_char,
-    threshold: c_float,
-    min_silence_duration: c_float,
-    min_speech_duration: c_float,
-    window_size: c_int,
-    max_speech_duration: c_float,
-}
-
-#[repr(C)]
-struct FireRedVadModelConfig {
-    model: *const c_char,
-    threshold: c_float,
-    min_silence_duration: c_float,
-    min_speech_duration: c_float,
-    max_speech_duration: c_float,
-}
-
-#[repr(C)]
-struct VadModelConfig {
-    silero_vad: SileroVadModelConfig,
-    sample_rate: c_int,
-    num_threads: c_int,
-    provider: *const c_char,
-    debug: c_int,
-    ten_vad: TenVadModelConfig,
-    fire_red_vad: FireRedVadModelConfig,
-}
-
-#[repr(C)]
 struct RecognizerResult {
     text: *const c_char,
     tokens: *const c_char,
@@ -356,48 +304,6 @@ struct KeywordResult {
     count: c_int,
     start_time: c_float,
     json: *const c_char,
-}
-
-#[repr(C)]
-struct SpeechSegment {
-    start: c_int,
-    samples: *const c_float,
-    n: c_int,
-}
-
-#[repr(C)]
-struct OfflineTtsVitsModelConfig {
-    model: *const c_char,
-    lexicon: *const c_char,
-    tokens: *const c_char,
-    data_dir: *const c_char,
-    noise_scale: c_float,
-    noise_scale_w: c_float,
-    length_scale: c_float,
-    dict_dir: *const c_char,
-}
-
-#[repr(C)]
-struct OfflineTtsModelConfig {
-    vits: OfflineTtsVitsModelConfig,
-    num_threads: c_int,
-    debug: c_int,
-    provider: *const c_char,
-}
-
-#[repr(C)]
-struct OfflineTtsConfig {
-    model: OfflineTtsModelConfig,
-    rule_fsts: *const c_char,
-    max_num_sentences: c_int,
-    rule_fars: *const c_char,
-}
-
-#[repr(C)]
-struct GeneratedAudio {
-    samples: *const c_float,
-    n: c_int,
-    sample_rate: c_int,
 }
 
 // ---------- Function pointer table ----------
@@ -422,24 +328,8 @@ struct Api {
     get_rec_result: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut RecognizerResult,
     destroy_rec_result: unsafe extern "C" fn(*mut RecognizerResult),
     is_endpoint: unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_int,
-    input_finished: Option<unsafe extern "C" fn(*mut c_void)>,
     reset_rec_stream: unsafe extern "C" fn(*mut c_void, *mut c_void),
     destroy_stream: unsafe extern "C" fn(*mut c_void),
-
-    create_vad: Option<unsafe extern "C" fn(*const VadModelConfig, c_float) -> *mut c_void>,
-    destroy_vad: Option<unsafe extern "C" fn(*mut c_void)>,
-    vad_accept: Option<unsafe extern "C" fn(*mut c_void, *const c_float, c_int)>,
-    vad_detected: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
-    vad_empty: Option<unsafe extern "C" fn(*mut c_void) -> c_int>,
-    vad_pop: Option<unsafe extern "C" fn(*mut c_void)>,
-    vad_front: Option<unsafe extern "C" fn(*mut c_void) -> *mut SpeechSegment>,
-    destroy_segment: Option<unsafe extern "C" fn(*mut SpeechSegment)>,
-    vad_reset: Option<unsafe extern "C" fn(*mut c_void)>,
-
-    create_tts: Option<unsafe extern "C" fn(*const OfflineTtsConfig) -> *mut c_void>,
-    destroy_tts: Option<unsafe extern "C" fn(*mut c_void)>,
-    tts_generate: Option<unsafe extern "C" fn(*mut c_void, *const c_char, c_int, c_float) -> *mut GeneratedAudio>,
-    destroy_audio: Option<unsafe extern "C" fn(*mut GeneratedAudio)>,
 }
 
 impl Drop for Api {
@@ -454,11 +344,6 @@ unsafe fn load_sym<T: Copy>(lib: HMODULE, name: &CStr) -> Result<T, String> {
     let addr = unsafe { GetProcAddress(lib, windows::core::PCSTR(name.as_ptr().cast())) }
         .ok_or_else(|| format!("missing sherpa-onnx symbol {}", name.to_string_lossy()))?;
     Ok(unsafe { std::mem::transmute_copy(&addr) })
-}
-
-unsafe fn load_opt<T: Copy>(lib: HMODULE, name: &CStr) -> Option<T> {
-    let addr = unsafe { GetProcAddress(lib, windows::core::PCSTR(name.as_ptr().cast())) }?;
-    Some(unsafe { std::mem::transmute_copy(&addr) })
 }
 
 impl Api {
@@ -493,24 +378,8 @@ impl Api {
                 get_rec_result: load_sym(lib, c"SherpaOnnxGetOnlineStreamResult")?,
                 destroy_rec_result: load_sym(lib, c"SherpaOnnxDestroyOnlineRecognizerResult")?,
                 is_endpoint: load_sym(lib, c"SherpaOnnxOnlineStreamIsEndpoint")?,
-                input_finished: load_opt(lib, c"SherpaOnnxOnlineStreamInputFinished"),
                 reset_rec_stream: load_sym(lib, c"SherpaOnnxOnlineStreamReset")?,
                 destroy_stream: load_sym(lib, c"SherpaOnnxDestroyOnlineStream")?,
-
-                create_vad: load_opt(lib, c"SherpaOnnxCreateVoiceActivityDetector"),
-                destroy_vad: load_opt(lib, c"SherpaOnnxDestroyVoiceActivityDetector"),
-                vad_accept: load_opt(lib, c"SherpaOnnxVoiceActivityDetectorAcceptWaveform"),
-                vad_detected: load_opt(lib, c"SherpaOnnxVoiceActivityDetectorDetected"),
-                vad_empty: load_opt(lib, c"SherpaOnnxVoiceActivityDetectorEmpty"),
-                vad_pop: load_opt(lib, c"SherpaOnnxVoiceActivityDetectorPop"),
-                vad_front: load_opt(lib, c"SherpaOnnxVoiceActivityDetectorFront"),
-                destroy_segment: load_opt(lib, c"SherpaOnnxDestroySpeechSegment"),
-                vad_reset: load_opt(lib, c"SherpaOnnxVoiceActivityDetectorReset"),
-
-                create_tts: load_opt(lib, c"SherpaOnnxCreateOfflineTts"),
-                destroy_tts: load_opt(lib, c"SherpaOnnxDestroyOfflineTts"),
-                tts_generate: load_opt(lib, c"SherpaOnnxOfflineTtsGenerate"),
-                destroy_audio: load_opt(lib, c"SherpaOnnxDestroyOfflineTtsGeneratedAudio"),
             })
         }
     }
@@ -556,23 +425,18 @@ fn cstr_path(p: &Path) -> Result<CString, String> {
 }
 
 /// Fully initialised offline `sherpa-onnx` engine holding lightweight KWS,
-/// lazily loaded streaming ASR, optional VAD, and optional future TTS.
+/// lazily loaded streaming ASR.
 pub struct SherpaEngine {
     api: Api,
     hw: HardwareProfile,
     asr_dir: PathBuf,
     asr_tokens: PathBuf,
-    vad_path: PathBuf,
     kws: *mut c_void,
     kws_stream: *mut c_void,
     rec: *mut c_void,
     rec_stream: *mut c_void,
-    vad: *mut c_void,
-    pub tts: Option<Tts>,
 }
 
-// The engine is owned and driven exclusively by the single voice worker thread.
-unsafe impl Send for SherpaEngine {}
 
 impl SherpaEngine {
     /// Attempts to load `sherpa-onnx-c-api.dll` and initialise lightweight KWS.
@@ -642,8 +506,8 @@ impl SherpaEngine {
             max_active_paths: hw.max_active_paths,
             num_trailing_blanks: 1,
 
-            keywords_score: 2.5,
-            keywords_threshold: 0.15,
+            keywords_score: 3.5,
+            keywords_threshold: 0.08,
             keywords_file: ptr::null(),
             keywords_buf: keywords.as_ptr().cast(),
             keywords_buf_size: keywords.len() as c_int,
@@ -657,26 +521,21 @@ impl SherpaEngine {
             unsafe { (api.destroy_kws)(kws) };
             return Err("SherpaOnnxCreateKeywordStream returned null".into());
         }
-        log::debug("voice: KWS ready (score=2.5, threshold=0.15; ASR will lazy-load on first activation)");
-
-        let tts = Tts::try_load(&api, &paths.tts_dir(), hw);
+        log::debug("voice: KWS ready (score=3.5, threshold=0.08; ASR will lazy-load on first activation)");
 
         Ok(Self {
             api,
             hw,
             asr_dir,
             asr_tokens,
-            vad_path: paths.vad_path(),
             kws,
             kws_stream,
             rec: ptr::null_mut(),
             rec_stream: ptr::null_mut(),
-            vad: ptr::null_mut(),
-            tts,
         })
     }
 
-    /// Loads the streaming ASR model (and optional VAD) lazily on demand.
+    /// Loads the streaming ASR model lazily on demand.
     pub fn ensure_asr(&mut self) -> Result<(), String> {
         if !self.rec.is_null() && !self.rec_stream.is_null() {
             return Ok(());
@@ -709,12 +568,6 @@ impl SherpaEngine {
         }
         self.rec = rec;
         self.rec_stream = rec_stream;
-        if self.vad.is_null() {
-            self.vad = Self::try_create_vad(&self.api, &self.vad_path);
-            if !self.vad.is_null() {
-                log::debug("voice: sherpa-onnx VAD enabled");
-            }
-        }
         Ok(())
     }
 
@@ -794,44 +647,6 @@ impl SherpaEngine {
         }
     }
 
-    fn try_create_vad(api: &Api, path: &Path) -> *mut c_void {
-        if !path.is_file() {
-            return ptr::null_mut();
-        }
-        let Some(create) = api.create_vad else { return ptr::null_mut() };
-        let Ok(c_path) = cstr_path(path) else { return ptr::null_mut() };
-        let cfg = VadModelConfig {
-            silero_vad: SileroVadModelConfig {
-                model: c_path.as_ptr(),
-                threshold: 0.5,
-                min_silence_duration: 0.7,
-                min_speech_duration: 0.25,
-                window_size: 512,
-                max_speech_duration: 15.0,
-            },
-            sample_rate: 16_000,
-            num_threads: 1,
-            provider: c"cpu".as_ptr(),
-            debug: 0,
-            ten_vad: TenVadModelConfig {
-                model: ptr::null(),
-                threshold: 0.5,
-                min_silence_duration: 0.5,
-                min_speech_duration: 0.25,
-                window_size: 256,
-                max_speech_duration: 15.0,
-            },
-            fire_red_vad: FireRedVadModelConfig {
-                model: ptr::null(),
-                threshold: 0.5,
-                min_silence_duration: 0.5,
-                min_speech_duration: 0.25,
-                max_speech_duration: 15.0,
-            },
-        };
-        unsafe { create(&cfg, 30.0) }
-    }
-
     /// Feeds 16 kHz mono samples into the lightweight keyword spotter.
     /// Returns the detected wake phrase if one fired.
     pub fn accept_wake(&mut self, samples: &[f32]) -> Option<String> {
@@ -879,16 +694,13 @@ impl SherpaEngine {
         }
     }
 
-    /// Feeds 300 ms of trailing silence and signals `input_finished` so the
-    /// Zipformer chunk lookahead buffer emits the complete final utterance.
+    /// Flush the lookahead with silence. InputFinished permanently seals the
+    /// stream, even across OnlineStreamReset, so never call it on a reused stream.
     unsafe fn flush_tail_and_decode(&mut self) {
         const TAIL_SAMPLES: usize = 4_800; // 300 ms at 16 kHz
         let silence = [0.0f32; TAIL_SAMPLES];
         unsafe {
             (self.api.accept_waveform)(self.rec_stream, 16_000, silence.as_ptr(), silence.len() as c_int);
-            if let Some(finished) = self.api.input_finished {
-                finished(self.rec_stream);
-            }
             while (self.api.is_rec_ready)(self.rec, self.rec_stream) != 0 {
                 (self.api.decode_rec)(self.rec, self.rec_stream);
             }
@@ -923,18 +735,13 @@ impl SherpaEngine {
         }
     }
 
-    /// Resets the streaming ASR and VAD state cleanly between requests.
+    /// Resets the streaming ASR state cleanly between requests.
     pub fn reset_command(&mut self) {
         if self.rec.is_null() || self.rec_stream.is_null() {
             return;
         }
         unsafe {
             (self.api.reset_rec_stream)(self.rec, self.rec_stream);
-            if !self.vad.is_null() {
-                if let Some(vad_reset) = self.api.vad_reset {
-                    vad_reset(self.vad);
-                }
-            }
         }
     }
 
@@ -949,11 +756,6 @@ impl SherpaEngine {
 impl Drop for SherpaEngine {
     fn drop(&mut self) {
         unsafe {
-            if !self.vad.is_null() {
-                if let Some(destroy_vad) = self.api.destroy_vad {
-                    destroy_vad(self.vad);
-                }
-            }
             if !self.rec_stream.is_null() {
                 (self.api.destroy_stream)(self.rec_stream);
             }
@@ -966,92 +768,6 @@ impl Drop for SherpaEngine {
             if !self.kws.is_null() {
                 (self.api.destroy_kws)(self.kws);
             }
-        }
-    }
-}
-
-/// Optional offline TTS handle (kept separate from ASR and AI chat rendering).
-pub struct Tts {
-    handle: *mut c_void,
-    destroy: unsafe extern "C" fn(*mut c_void),
-    generate: unsafe extern "C" fn(*mut c_void, *const c_char, c_int, c_float) -> *mut GeneratedAudio,
-    destroy_audio: unsafe extern "C" fn(*mut GeneratedAudio),
-}
-
-unsafe impl Send for Tts {}
-
-impl Tts {
-    fn try_load(api: &Api, dir: &Path, hw: HardwareProfile) -> Option<Self> {
-        let create = api.create_tts?;
-        let destroy = api.destroy_tts?;
-        let generate = api.tts_generate?;
-        let destroy_audio = api.destroy_audio?;
-        if !dir.is_dir() {
-            return None;
-        }
-        let model = find_onnx_adaptive(dir, "", hw.prefer_int8_asr)?;
-        let tokens = dir.join("tokens.txt");
-        if !tokens.is_file() {
-            return None;
-        }
-        let lexicon = dir.join("lexicon.txt");
-        let c_model = cstr_path(&model).ok()?;
-        let c_tokens = cstr_path(&tokens).ok()?;
-        let c_lex = lexicon.is_file().then(|| cstr_path(&lexicon).ok()).flatten();
-        let cfg = OfflineTtsConfig {
-            model: OfflineTtsModelConfig {
-                vits: OfflineTtsVitsModelConfig {
-                    model: c_model.as_ptr(),
-                    lexicon: c_lex.as_ref().map_or(ptr::null(), |s| s.as_ptr()),
-                    tokens: c_tokens.as_ptr(),
-                    data_dir: ptr::null(),
-                    noise_scale: 0.667,
-                    noise_scale_w: 0.8,
-                    length_scale: 1.0,
-                    dict_dir: ptr::null(),
-                },
-                num_threads: hw.tts_threads,
-                debug: 0,
-                provider: c"cpu".as_ptr(),
-            },
-            rule_fsts: ptr::null(),
-            max_num_sentences: 1,
-            rule_fars: ptr::null(),
-        };
-        let handle = unsafe { create(&cfg) };
-        if handle.is_null() {
-            None
-        } else {
-            log::debug("voice: sherpa-onnx TTS model loaded");
-            Some(Self { handle, destroy, generate, destroy_audio })
-        }
-    }
-
-    /// Generates PCM samples (`(sample_rate, samples)`) for future spoken playback.
-    pub fn generate_samples(&self, text: &str, speaker_id: i32, speed: f32) -> Result<(u32, Vec<f32>), String> {
-        let c_text = CString::new(text).map_err(|_| "text contains null byte".to_string())?;
-        unsafe {
-            let audio = (self.generate)(self.handle, c_text.as_ptr(), speaker_id, speed);
-            if audio.is_null() {
-                return Err("TTS generation returned null".into());
-            }
-            let rate = (*audio).sample_rate.max(1) as u32;
-            let len = (*audio).n.max(0) as usize;
-            let samples = if len > 0 && !(*audio).samples.is_null() {
-                std::slice::from_raw_parts((*audio).samples, len).to_vec()
-            } else {
-                Vec::new()
-            };
-            (self.destroy_audio)(audio);
-            Ok((rate, samples))
-        }
-    }
-}
-
-impl Drop for Tts {
-    fn drop(&mut self) {
-        unsafe {
-            (self.destroy)(self.handle);
         }
     }
 }

@@ -5,10 +5,8 @@
 # Expected source layout under -SourceDir:
 #   sherpa-onnx-c-api.dll   (Apache 2.0)
 #   onnxruntime.dll         (MIT)
-#   silero_vad.onnx         (optional, MIT)
 #   kws\encoder*.onnx, decoder*.onnx, joiner*.onnx, tokens.txt
 #   asr\encoder*.onnx, decoder*.onnx, joiner*.onnx, tokens.txt
-#   tts\                    (optional future VITS/Piper model + tokens.txt)
 param(
     [Parameter(Mandatory = $true)][string]$SourceDir,
     [string]$TargetDir = ''
@@ -52,18 +50,11 @@ foreach ($sub in @('kws', 'asr')) {
     New-Item -ItemType Directory -Force $dst | Out-Null
     Copy-Item -Force -Recurse (Join-Path $SourceDir "$sub\*") $dst
 }
-foreach ($file in @('sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'silero_vad.onnx')) {
+foreach ($file in @('sherpa-onnx-c-api.dll', 'onnxruntime.dll')) {
     $src = Join-Path $SourceDir $file
     if (Test-Path $src) {
         Copy-Item -Force $src $TargetDir
     }
 }
-$ttsSrc = Join-Path $SourceDir 'tts'
-if (Test-Path $ttsSrc) {
-    $ttsDst = Join-Path $TargetDir 'tts'
-    New-Item -ItemType Directory -Force $ttsDst | Out-Null
-    Copy-Item -Force -Recurse (Join-Path $ttsSrc '*') $ttsDst
-}
-
 Write-Host "Bundled sherpa-onnx voice assets into: $TargetDir"
-Write-Host "Verify licenses before public release: sherpa-onnx (Apache 2.0), onnxruntime (MIT), silero_vad (MIT)."
+Write-Host "Verify licenses before public release: sherpa-onnx (Apache 2.0), onnxruntime (MIT)."

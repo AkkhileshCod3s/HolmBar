@@ -642,8 +642,6 @@ impl App {
             sherpa_dir: v.sherpa_dir.clone(),
             kws_model_dir: v.kws_model_dir.clone(),
             asr_model_dir: v.asr_model_dir.clone(),
-            vad_model_path: v.vad_model_path.clone(),
-            tts_model_dir: v.tts_model_dir.clone(),
         };
         let want = (v.debug, v.wake_confidence == crate::config::WakeConfidence::Low);
         if v.enabled && self.voice.as_ref().is_none_or(|w| !w.is_alive() || w.tuning() != (want.0, want.1, &paths)) {
@@ -2396,8 +2394,6 @@ impl App {
                                     sherpa_dir: vcfg.sherpa_dir.clone(),
                                     kws_model_dir: vcfg.kws_model_dir.clone(),
                                     asr_model_dir: vcfg.asr_model_dir.clone(),
-                                    vad_model_path: vcfg.vad_model_path.clone(),
-                                    tts_model_dir: vcfg.tts_model_dir.clone(),
                                 };
                                 let fresh = crate::voice::engine::VoiceWatch::start(
                                     self.tx.clone(),

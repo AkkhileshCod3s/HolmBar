@@ -83,13 +83,3 @@ pub fn ask_ai(question: &str) -> Result<String, String> {
         }
     }
 }
-
-/// Optional TTS hook kept separate from ASR and AI response rendering so
-/// `sherpa-onnx` speech synthesis can be enabled later without changing either.
-pub fn speak_if_ready(text: &str, tts: Option<&crate::voice::sherpa::Tts>) {
-    if let Some(engine) = tts {
-        if let Err(e) = engine.generate_samples(text, 0, 1.0) {
-            log::debug(&format!("voice tts failed: {e}"));
-        }
-    }
-}
