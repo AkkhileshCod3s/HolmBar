@@ -6,6 +6,8 @@ pub mod audio;
 pub mod commands;
 pub mod engine;
 mod listener;
+pub mod whisper;
+pub mod benchmark;
 pub mod sherpa;
 pub mod state;
 

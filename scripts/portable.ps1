@@ -14,6 +14,13 @@ if ($VoiceDir) {
     foreach ($dll in 'onnxruntime.dll','sherpa-onnx-c-api.dll') {
         $files["voice/$dll"] = Join-Path $VoiceDir $dll
     }
+    $whisper = Join-Path $VoiceDir 'whisper'
+    if (Test-Path -LiteralPath $whisper -PathType Container) {
+        foreach ($item in 'eva-whisper.exe','ggml-small-q5_1.bin','ggml-large-v3-turbo-q5_0.bin','whisper-model-license.txt','whisper-cpp-license.txt') {
+            $files["voice/whisper/$item"] = Join-Path $whisper $item
+        }
+        $files['Test-Eva.cmd'] = Join-Path $PSScriptRoot 'whisper\Test-Eva.cmd'
+    }
     foreach ($model in 'asr','kws') {
         $dir = Join-Path $VoiceDir $model
         $files["voice/$model/tokens.txt"] = Join-Path $dir 'tokens.txt'

@@ -76,3 +76,7 @@ Desktop.ini
 # Certificates and signing material
 *.pfx
 *.cer
+
+# Private microphone test data
+*.pcm
+**/voice-tests/

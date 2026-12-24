@@ -83,6 +83,16 @@ fn run() -> Result<()> {
         taskbar::watchdog::run(pid);
         return Ok(());
     }
+    if args.len()==2 && args[1]=="--voice-test" {
+        let _guard=unsafe{CreateMutexW(None,true,w!("Local\\Holmbar.Personal.SingleInstance"))?};
+        if unsafe{GetLastError()}==ERROR_ALREADY_EXISTS {
+            use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW,MB_OK};
+            unsafe{MessageBoxW(None,w!("Quit HolmBar in the tray first, then run the test again."),w!("Voice test"),MB_OK);}
+        } else {
+            voice::benchmark::interactive();
+        }
+        return Ok(());
+    }
     // The words' language, for the setup window too.
     i18n::apply(&app::load_startup_config().0.general.language);
     // Installing, updating, removing.
