@@ -432,7 +432,7 @@ pub fn best_match_with_hints(query: &str, names: &[String], hints: &[&[String]])
 
     match best_indices.as_slice() {
         [] => Match::NotFound,
-        [only] if best_score == 900 && !APP_ALIASES.iter().any(|(a, _)| *a == norm_query) => Match::NotFound,
+        [_] if best_score == 900 => Match::NotFound,
         [only] => Match::Found(*only),
         _ => Match::Ambiguous(best_indices),
     }
@@ -587,12 +587,13 @@ mod tests {
     }
 
     #[test]
-    fn starts_with_beats_contains() {
+    fn partial_names_never_authorize_an_action() {
         let apps = names(&["My Edge Browser", "Edge"]);
         assert_eq!(best_match("edge", &apps), Match::Found(1));
 
+        assert_eq!(best_match("chrome", &names(&["Chrome Passwords"])), Match::NotFound);
         let apps2 = names(&["My Edge Browser", "Edge Browser"]);
-        assert_eq!(best_match("edge", &apps2), Match::Found(1));
+        assert_eq!(best_match("edge", &apps2), Match::NotFound);
     }
 
     #[test]

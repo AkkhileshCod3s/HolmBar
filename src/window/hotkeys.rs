@@ -101,7 +101,7 @@ impl<'de> Deserialize<'de> for Hotkey {
         match Hotkey::parse(&s) {
             Some(k) => Ok(k),
             None => {
-                crate::log::debug(&format!("hotkey {s:?} is not a key combination: left off"));
+                crate::log::debug("invalid hotkey combination: left off");
                 Ok(Hotkey::default())
             }
         }
