@@ -10,7 +10,7 @@ use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, GWLP_USERDATA, GetWindowLongPtrW, IDC_ARROW, LoadCursorW,
-    DestroyWindow, ENDSESSION_CLOSEAPP, MA_NOACTIVATE, PostQuitMessage, RegisterClassExW, SetWindowLongPtrW, WM_CLOSE, WM_DESTROY, WM_ENDSESSION, WM_MOUSEACTIVATE, WNDCLASSEXW,
+    DestroyWindow, ENDSESSION_CLOSEAPP, MA_NOACTIVATE, PostQuitMessage, RegisterClassExW, SetWindowLongPtrW, WM_HOTKEY, WM_CLOSE, WM_DESTROY, WM_ENDSESSION, WM_MOUSEACTIVATE, WNDCLASSEXW,
     WS_EX_NOACTIVATE, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP, WS_EX_LAYERED, WS_EX_TRANSPARENT,
     GWL_EXSTYLE, LWA_ALPHA, SetLayeredWindowAttributes,
 };
@@ -27,6 +27,8 @@ thread_local! {
     static BUSY: Cell<bool> = const { Cell::new(false) };
     /// Events arrived while busy; drain them once the outer call returns.
     static PENDING_DRAIN: Cell<bool> = const { Cell::new(false) };
+    // COM and menus can pump WM_HOTKEY while the app is borrowed.
+    static PENDING_KEYS: Cell<u8> = const { Cell::new(0) };
     /// Asked to quit while busy: destroying the window frees the `App`.
     static PENDING_QUIT: Cell<bool> = const { Cell::new(false) };
 }
@@ -117,6 +119,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 
         if !app.is_null() {
             if BUSY.get() {
+                if msg == WM_HOTKEY && super::hotkeys::Job::from_id(wparam.0).is_some() {
+                    PENDING_KEYS.set(PENDING_KEYS.get() | (1 << wparam.0));
+                    return LRESULT(0);
+                }
                 if msg == WM_APP_EVENT {
                     PENDING_DRAIN.set(true);
                     return LRESULT(0);
@@ -127,7 +133,14 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 while PENDING_DRAIN.replace(false) {
                     (*app).handle_message(WM_APP_EVENT, WPARAM(0), LPARAM(0));
                 }
+                let keys = PENDING_KEYS.replace(0);
                 BUSY.set(false);
+                for job in super::hotkeys::JOBS {
+                    if keys & (1 << job as usize) != 0 {
+                        let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                            Some(hwnd), WM_HOTKEY, WPARAM(job as usize), LPARAM(0));
+                    }
+                }
                 if PENDING_QUIT.replace(false) {
                     let _ = DestroyWindow(hwnd);
                     return handled.unwrap_or_default();

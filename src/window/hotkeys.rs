@@ -35,7 +35,7 @@ const MODS: [(&str, HOT_KEY_MODIFIERS); 4] = [("ctrl", MOD_CONTROL), ("alt", MOD
 fn key_code(name: &str) -> Option<u16> {
     match name {
         "space" => return Some(VK_SPACE.0),
-        "printscreen" => return Some(VK_SNAPSHOT.0),
+        "printscreen" | "print screen" => return Some(VK_SNAPSHOT.0),
         "insert" => return Some(VK_INSERT.0),
         "`" => return Some(VK_OEM_3.0),
         _ => {}
@@ -113,9 +113,19 @@ impl<'de> Deserialize<'de> for Hotkey {
 pub struct Hotkeys([Hotkey; JOBS.len()]);
 
 impl Hotkeys {
+    // Release changed chords first so a swap can't conflict with our own keys.
+    pub fn sync(&mut self, hwnd: HWND, keys: [Hotkey; JOBS.len()]) -> Vec<Hotkey> {
+        for (job, key) in JOBS.into_iter().zip(keys) {
+            if self.0[job as usize - 1] != key {
+                self.set(hwnd, job, Hotkey::default());
+            }
+        }
+        JOBS.into_iter().zip(keys).filter_map(|(job, key)| (!self.set(hwnd, job, key)).then_some(key)).collect()
+    }
+
     /// Registers `key` for `job` in place of its old one; false when
     /// another program has it.
-    pub fn set(&mut self, hwnd: HWND, job: Job, key: Hotkey) -> bool {
+    fn set(&mut self, hwnd: HWND, job: Job, key: Hotkey) -> bool {
         let slot = &mut self.0[job as usize - 1];
         if *slot == key {
             return true;
@@ -160,6 +170,20 @@ mod tests {
     use super::*;
 
     #[test]
+    #[ignore = "temporarily registers three global chords on a hidden window"]
+    fn live_shortcuts_register_swap_and_release() {
+        use windows::Win32::UI::WindowsAndMessaging::DestroyWindow;
+        let hwnd = crate::window::overlay::create().unwrap();
+        let mut keys = Hotkeys::default();
+        let mut chords = ["ctrl+alt+shift+f17", "ctrl+alt+shift+f18", "ctrl+alt+shift+f19"].map(|s| Hotkey::parse(s).unwrap());
+        assert!(keys.sync(hwnd, chords).is_empty());
+        chords.swap(0, 2);
+        assert!(keys.sync(hwnd, chords).is_empty());
+        assert!(keys.sync(hwnd, Default::default()).is_empty());
+        unsafe { DestroyWindow(hwnd).unwrap() };
+    }
+
+    #[test]
     fn a_refused_key_is_asked_for_again_and_told_once() {
         let key = Hotkey::parse("alt+space").unwrap();
         let mut r = Refused::default();
@@ -171,6 +195,8 @@ mod tests {
 
     #[test]
     fn keys_are_read_as_people_write_them() {
+        let shot = Hotkey::parse("ctrl+printscreen").unwrap();
+        assert_eq!(Hotkey::parse(&shot.to_string()), Some(shot));
         assert_eq!(Hotkey::parse("alt+space").unwrap().to_string(), "Alt+Space");
         assert_eq!(Hotkey::parse(" Ctrl + Shift + x ").unwrap().to_string(), "Ctrl+Shift+X");
         assert_eq!(Hotkey::parse("ctrl+printscreen").unwrap().to_string(), "Ctrl+Print Screen");

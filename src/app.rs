@@ -667,19 +667,16 @@ impl App {
     /// Asks Windows for the keys in the settings.
     fn update_hotkeys(&mut self) {
         let hwnd = self.hwnd();
-        let mut refused = Vec::new();
-        for job in JOBS {
+        let keys = JOBS.map(|job| {
             let has = |id| self.panels.iter().any(|p| p.id() == id);
-            let key = match job {
+            match job {
                 Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
                 Job::Voice if self.cfg.current.voice.enabled => self.cfg.current.voice.hotkey,
                 _ => Default::default(),
-            };
-            if !self.hotkeys.set(hwnd, job, key) {
-                refused.push(key);
             }
-        }
+        });
+        let refused = self.hotkeys.sync(hwnd, keys);
         for key in self.refused.note(&refused) {
             self.push_popup(PopupKind::Error(trf("{} is taken by another app. Pick other keys in Settings, Tabs.", &[&key])));
         }
