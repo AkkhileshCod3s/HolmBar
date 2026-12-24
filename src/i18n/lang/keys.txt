@@ -287,6 +287,7 @@ LibreOffice took too long
 Light
 Line on Show desktop
 Links
+Listening for wake word
 Listening…
 Live captions
 Loading controls…
@@ -512,6 +513,7 @@ Search on the dock
 Search the web for “{}”
 Second screen only
 Secured
+Sending to AI…
 Set up
 Setting up
 Settings
@@ -551,6 +553,7 @@ Start button
 Start on the dock
 Start settings
 Start with Windows
+Starting…
 Startup apps
 Startup, updates and where the island shows
 Sticky keys
@@ -675,7 +678,7 @@ VPN
 Version {}
 Violet
 Voice access
-Voice control
+Voice commands
 Voice is on
 Voice key
 Volume

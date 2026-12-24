@@ -1004,7 +1004,23 @@ impl View {
         p.text(tr(row.label), RectF { x: r.x + INSET, y: top, w, h: 20.0 }, &label);
         if has_desc {
             let d = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
-            p.text(tr(row.desc), RectF { x: r.x + INSET, y: top + 21.0, w, h: 18.0 }, &d);
+            let live = if matches!(row.control, Control::Toggle { table: "voice", key: "enabled", .. }) {
+                let status = if !self.cfg.voice.enabled {
+                    tr("Off").to_string()
+                } else {
+                    match crate::voice::status() {
+                        crate::voice::VoiceStatus::Off => tr("Off").to_string(),
+                        crate::voice::VoiceStatus::Starting => tr("Starting…").to_string(),
+                        crate::voice::VoiceStatus::Ready => tr("Listening for wake word").to_string(),
+                        crate::voice::VoiceStatus::Listening => tr("Listening…").to_string(),
+                        crate::voice::VoiceStatus::Trouble(msg) => msg,
+                    }
+                };
+                Some(format!("{status} · {}", tr(row.desc)))
+            } else {
+                None
+            };
+            p.text(live.as_deref().unwrap_or_else(|| tr(row.desc)), RectF { x: r.x + INSET, y: top + 21.0, w, h: 18.0 }, &d);
         }
     }
 

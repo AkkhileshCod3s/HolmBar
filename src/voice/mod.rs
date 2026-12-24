@@ -8,6 +8,8 @@ pub mod engine;
 pub mod sherpa;
 pub mod state;
 
+use std::sync::{Mutex, OnceLock};
+
 /// News from the voice worker; the UI thread turns it into island popups.
 #[derive(Debug)]
 pub enum News {
@@ -27,4 +29,34 @@ pub struct Trouble {
     pub text: String,
     /// A `ms-settings:…` URI for the matching Windows page.
     pub settings: &'static str,
+}
+
+/// Live state of the voice worker, shown under the "Voice commands" switch in Settings.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum VoiceStatus {
+    #[default]
+    Off,
+    /// Starting up or loading models.
+    Starting,
+    /// Ready and listening for the wake word or voice key.
+    Ready,
+    /// Listening for a spoken command.
+    Listening,
+    /// Stopped or blocked by an error.
+    Trouble(String),
+}
+
+fn status_cell() -> &'static Mutex<VoiceStatus> {
+    static STATUS: OnceLock<Mutex<VoiceStatus>> = OnceLock::new();
+    STATUS.get_or_init(|| Mutex::new(VoiceStatus::Off))
+}
+
+pub fn set_status(status: VoiceStatus) {
+    if let Ok(mut s) = status_cell().lock() {
+        *s = status;
+    }
+}
+
+pub fn status() -> VoiceStatus {
+    status_cell().lock().map(|s| s.clone()).unwrap_or_default()
 }

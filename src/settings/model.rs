@@ -494,7 +494,7 @@ pub fn pages() -> Vec<Page> {
                             get: |c| chosen_key(SHOT_KEYS, c.screenshots.key),
                         },
                     ),
-                    row(k!("Voice control"), k!("Say \"Holmbar\" then \"open <app>\"; speech is checked on this PC only"), toggle("voice", "enabled", |c| c.voice.enabled)).apart(),
+                    row(k!("Voice commands"), k!("Say \"Holmbar\" then \"open <app>\"; speech is checked on this PC only"), toggle("voice", "enabled", |c| c.voice.enabled)).apart(),
                     row(
                         k!("Voice key"),
                         k!("Skips the wake word and listens for one command"),

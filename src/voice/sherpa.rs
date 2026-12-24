@@ -188,6 +188,20 @@ impl SherpaPaths {
     }
 }
 
+/// True when the bundled voice runtime and model folders exist under `voice_dir`:
+/// `asr/`, `kws/`, `sherpa-onnx-c-api.dll`, and `onnxruntime.dll`.
+pub fn bundled_files_present_in(voice_dir: &Path) -> bool {
+    voice_dir.join("asr").is_dir()
+        && voice_dir.join("kws").is_dir()
+        && voice_dir.join("sherpa-onnx-c-api.dll").is_file()
+        && voice_dir.join("onnxruntime.dll").is_file()
+}
+
+/// True when the bundled voice files sit beside the executable (`voice\`).
+pub fn bundled_files_present() -> bool {
+    bundled_files_present_in(&SherpaPaths::bundled_dir())
+}
+
 // ---------- Official sherpa-onnx C API struct layouts ----------
 
 #[repr(C)]
@@ -1048,5 +1062,41 @@ impl Drop for Tts {
         unsafe {
             (self.destroy)(self.handle);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bundled_files_require_asr_kws_and_both_dlls() {
+        let base = std::env::temp_dir().join(format!("holmbar-voice-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+
+        assert!(!bundled_files_present_in(&base));
+
+        std::fs::create_dir_all(base.join("asr")).unwrap();
+        assert!(!bundled_files_present_in(&base));
+
+        std::fs::create_dir_all(base.join("kws")).unwrap();
+        assert!(!bundled_files_present_in(&base));
+
+        std::fs::write(base.join("sherpa-onnx-c-api.dll"), b"").unwrap();
+        assert!(!bundled_files_present_in(&base));
+
+        std::fs::write(base.join("onnxruntime.dll"), b"").unwrap();
+        assert!(bundled_files_present_in(&base));
+
+        // Removing any one required entry flips it back to false.
+        std::fs::remove_file(base.join("onnxruntime.dll")).unwrap();
+        assert!(!bundled_files_present_in(&base));
+
+        std::fs::write(base.join("onnxruntime.dll"), b"").unwrap();
+        std::fs::remove_dir(base.join("kws")).unwrap();
+        assert!(!bundled_files_present_in(&base));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

@@ -114,6 +114,7 @@ pub struct VoiceWatch {
 
 impl VoiceWatch {
     pub fn start(tx: EventSender, debug: bool, low_wake: bool, paths: SherpaPaths) -> VoiceWatch {
+        crate::voice::set_status(crate::voice::VoiceStatus::Starting);
         let tuning = Tuning { debug, low_wake };
         let (ctx, crx) = channel();
         let alive = Arc::new(AtomicBool::new(true));
@@ -183,6 +184,7 @@ impl VoiceWatch {
 impl Drop for VoiceWatch {
     fn drop(&mut self) {
         log::debug("voice: watch dropped, telling the worker to stop");
+        crate::voice::set_status(crate::voice::VoiceStatus::Off);
         let _ = self.ctrl.send(Ctrl::Stop);
         interrupt_wake(&self.cancel_slot);
     }
@@ -418,6 +420,7 @@ fn worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, cancel_slot: &Cance
         }
     } else {
         log::debug("voice: microphone and speech language ready");
+        crate::voice::set_status(crate::voice::VoiceStatus::Ready);
     }
     loop {
         match drain_ctrl(crx) {
@@ -539,6 +542,9 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
         let mut mic = match MicCapture::open() {
             Ok(m) => {
                 failures = 0;
+                if !listening {
+                    crate::voice::set_status(crate::voice::VoiceStatus::Ready);
+                }
                 if t.debug && !listening {
                     tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Voice is on").into(), hold: false }));
                 }

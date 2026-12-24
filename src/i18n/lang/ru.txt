@@ -5,6 +5,7 @@
 # or write {0}, {1}... to put the values in another order.
 # Lines starting with # are comments. Text with no line here shows in English.
 # Don't translate Holmbar, Windows, or names of other products.
+
 +{} background	+{} в фоне
 +{} more	еще +{}
 0 min	0 мин
@@ -13,6 +14,7 @@
 A note before events	Напоминание перед событиями
 A thin strip at the end of the dock	Тонкая полоса в конце дока
 AI	ИИ
+AI apps on this PC, a website, or any program	ИИ-приложения на этом ПК, сайт или любая программа
 AI providers	Провайдеры ИИ
 API key	Ключ API
 API keys and models for the Chat view	Ключи API и модели для представления Chat
@@ -22,25 +24,40 @@ Accessibility	Специальные возможности
 Activation	Активация
 Add a model name.	Добавьте название модели.
 Add a name for the custom provider.	Добавьте название для своего провайдера.
+Add a reminder, e.g. Meeting 15:30	Добавьте напоминание, например: Встреча 15:30
+Add a task, e.g. Pay rent friday	Добавьте задачу, например: Оплатить аренду 18:00
 Add a time, like 6pm or tomorrow	Добавьте время, например 18:00 или tomorrow
+Add a web address for the custom provider.	Add a web address for the custom provider.
+Add an API key in Settings.	Add an API key in Settings.
 Add an API key.	Добавьте ключ API.
+Add your own	Добавить свои
 Airplane mode	Режим «в самолете»
 All	Все
 All apps	Все приложения
 All day	Весь день
+Allow Holmbar to use the microphone in Windows Settings.	Разрешите Holmbar использовать микрофон в параметрах Windows.
+Allow apps to use the microphone in Windows Settings.	Разрешите приложениям использовать микрофон в параметрах Windows.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Разрешите настольным приложениям использовать микрофон в Параметрах Windows, «Конфиденциальность и защита», «Микрофон».
 Allow it in Windows Settings › Privacy & security › Notifications	Разрешите в разделе Параметры Windows › Конфиденциальность и защита › Уведомления
 Alt+Space	Alt+Пробел
 Always	Всегда
+Always show clock in fullscreen	Всегда показывать часы в полноэкранном режиме
 Animation speed	Скорость анимации
 Anime	Аниме
 App	Приложение
 Appearance	Внешний вид
+Application not found. Please check the application name or install it first.	Приложение не найдено. Проверьте название приложения или сначала установите его.
 Apps listed in the Task Manager tab	Приложения на вкладке «Диспетчер задач»
+Apps not kept	Исключённые приложения
 Apps on each screen	Приложения на каждом экране
+Apps show up here once they play something.	Приложения появятся здесь, когда что-то воспроизведут.
 Apps, Windows settings and your files, by name	Приложения, параметры Windows и ваши файлы по имени
 Area	Область
+Assistants	Ассистенты
 Auto	Авто
 Auto-hide	Автоскрытие
+Automatic	Автоматически
+Back	Back
 Background	Фон
 Base URL	Базовый URL
 Battery opens	Щелчок по батарее открывает
@@ -49,20 +66,12 @@ Black	Черная
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth и устройства
 Bluetooth devices	Устройства Bluetooth
+Bluetooth devices disconnecting	Отключение устройств Bluetooth
 Bluetooth is off	Bluetooth выключен
 Bottom	Снизу
 Brightness	Яркость
-Built-in screen	Встроенный экран
-Keys are sealed for this Windows account	Ключи запечатаны для этой учётной записи Windows
-Model name	Название модели
-Name	Название
-Ollama runs on this PC and needs no key.	Ollama работает на этом ПК и не требует ключа.
-Providers	Провайдеры
-Removed.	Удалено.
-Save	Сохранить
-Saved.	Сохранено.
-Screen {}	Экран {}
 Brightness can't be changed on this screen	Яркость этого экрана нельзя изменить
+Built-in screen	Встроенный экран
 Busy	Занят
 CPU	ЦП
 Calendar	Календарь
@@ -72,8 +81,10 @@ Can't be read	Не удается прочитать
 Cancel	Отмена
 Caps Lock	Caps Lock
 Cast	Трансляция
+Centred	По центру
 Change	Изменить
 Changing…	Изменение…
+Chat	Chat
 Check for updates	Проверить обновления
 Checking the link…	Проверка ссылки…
 Choose files	Выбрать файлы
@@ -81,8 +92,12 @@ City	Город
 Clear	Очистить
 Clear all	Очистить все
 Clear all?	Очистить все?
+Clear sky	Ясно
 Clear unpinned?	Очистить незакрепленные?
 Clear?	Очистить?
+Click one to show or hide it in the AI tab	Нажмите на ассистента, чтобы показать или скрыть его на вкладке ИИ
+Click to add	Нажмите, чтобы добавить
+Click to open Settings	Нажмите, чтобы открыть параметры
 Clicking an item also pastes it where you were typing	Щелчок по элементу также вставляет его туда, где вы печатали
 Clipboard	Буфер обмена
 Clipboard history	Журнал буфера обмена
@@ -90,14 +105,16 @@ Clipboard history, screenshots and wallpapers	Журнал буфера обме
 Clipboard settings	Параметры буфера обмена
 Clock	Часы
 Clock on the dock	Часы в доке
+Clock size	Размер часов
+Clock while music plays	Часы во время музыки
 Close	Закрыть
 Close after leaving	Закрывать после ухода указателя
 Close all windows	Закрыть все окна
 Close window	Закрыть окно
 Closed corners	Углы в закрытом виде
 Closed height	Высота в закрытом виде
-Clock size	Размер часов
 Closed width	Ширина в закрытом виде
+Closing {}	Закрытие {}
 Closing…	Закрытие…
 Cloudy	Облачно
 Color filters	Цветовые фильтры
@@ -121,6 +138,8 @@ Couldn't keep a copy of your own wallpaper, so nothing was changed	Не удал
 Couldn't save the picture	Не удалось сохранить изображение
 Couldn't save the picture: {}	Не удалось сохранить изображение: {}
 Counts an app's new notifications on its icon	Показывает число новых уведомлений на значке приложения
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+Пробел
 Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Пробел
@@ -133,8 +152,11 @@ Date and time	Дата и время
 Default apps	Приложения по умолчанию
 Delete it?	Удалить?
 Delete settings and history too	Также удалить параметры и журнал
+Desktop PCs only	Только настольные ПК
 Disconnect	Отключиться
+Disconnected	Отключено
 Display	Дисплей
+Down and up beside the icon, every second	Загрузка и отдача рядом со значком, каждую секунду
 Drag all	Перетащить все
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Выделите область или щелкните окно  ·  Enter — весь экран  ·  Esc
 Drive {}	Диск {}
@@ -146,6 +168,7 @@ Duplicate	Повторяющийся
 Dynamic Island and dock	Динамический остров и док
 Empty pill	Пустая капсула
 End	Завершить
+End task	Снять задачу
 Energy saver	Экономия энергии
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter — открыть  ·  Ctrl+Enter — показать папку  ·  Esc — закрыть
 Events from the calendars you use	События из ваших календарей
@@ -154,7 +177,10 @@ Extend	Расширить
 Fetched from LRCLIB using only the song title and artist	Загружается из LRCLIB только по названию песни и исполнителю
 File shelf	Полка файлов
 Files	Файлы
+Find an app	Найти приложение
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Найдите «URL подписки на календарь» (или «Фид календаря проекта» у проекта).
+Fit	По размеру
+Fitted to its apps, or along the whole edge like Windows' taskbar	По размеру приложений или вдоль всего края, как панель задач Windows
 Floating	Плавающий
 Floating shape only	Только для плавающей формы
 Fog	Туман
@@ -169,7 +195,11 @@ Force end	Завершить принудительно
 Forest	Лес
 Found 1 event in {} ✓	Найдено 1 событие в «{}» ✓
 Found {} events in {} ✓	Событий в «{1}»: {0} ✓
+Frequent	Частые
 From the section you switch "Daily" on for in the Wallpapers tab	Из раздела, для которого включено «Ежедневно» на вкладке «Обои»
+From the top	Сверху
+Full over maximised windows	Во всю ширину над развёрнутыми окнами
+Full width	Во всю ширину
 GPU	ГП
 Game Mode	Игровой режим
 Games and videos get the whole screen	Игры и видео занимают весь экран
@@ -186,13 +216,27 @@ Graphite	Графит
 Hang from the edge like the notch, or float above it	Свисать с края, как вырез, или парить над ним
 Hanging	Подвесной
 Hanging joins the top edge like a laptop notch	Подвесной примыкает к верхнему краю, как вырез ноутбука
+Heard: {} ({})	Расслышано: {} ({})
 Heavy rain	Ливень
+Hidden	Скрыт
 Hidden (password). Click to copy it again.	Скрыто (пароль). Щелкните, чтобы скопировать снова.
 Hidden on screen and encrypted for your Windows account	Скрыто на экране и зашифровано для вашей учетной записи Windows
 Hide in fullscreen	Скрывать в полноэкранном режиме
 Hide the dock	Скрывать док
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Скрывает панель задач Windows. Вернуть: правый щелчок по доку › «Показать панель задач Windows».
+High	Высокая
 Hold it down and drag	Зажмите и перетащите
+Holmbar Settings	Параметры Holmbar
+Holmbar Setup	Установка Holmbar
+Holmbar is removed	Holmbar удален
+Holmbar is running	Holmbar запущен
+Holmbar is still in use: {}	Holmbar все еще используется: {}
+Holmbar is still running and couldn't be closed: {}	Holmbar все еще работает, и его не удалось закрыть: {}
+Holmbar isn't in that folder any more	Holmbar больше нет в этой папке
+Holmbar needs Windows 11.	Для Holmbar нужна Windows 11.
+Holmbar's controls on the island, or Windows' quick settings	Элементы управления Holmbar на острове или быстрые параметры Windows
+Holmbar's own dock	Собственный док Holmbar
+Hotkey pressed	Клавиша нажата
 How fast the dock moves	Как быстро движется док
 How large the app icons are	Размер значков приложений
 How long the pointer rests before it opens	Сколько держать указатель до открытия
@@ -200,13 +244,16 @@ How long volume, caps lock… popups stay	Сколько видны окна г�
 How quickly the island opens and closes	Как быстро остров открывается и закрывается
 How thick the dock is	Толщина дока
 How thick the line is over maximised windows	Толщина линии над развернутыми окнами
+I didn't catch that	Я не расслышал
 Icon size	Размер значков
 Icon zoom	Увеличение значков
 Icons grow under the pointer	Значки увеличиваются под указателем
+Icons on a side dock	Значки на боковой панели
 Images	Изображения
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	В проводнике и на рабочем столе; стрелки — дальше, Пробел или Esc — закрыть
 In {} days	Через {} дн.
 Install	Установить
+Install a Windows speech language.	Установите речевой язык Windows.
 Install and restart	Установить и перезапустить
 Install update	Установить обновление
 Installed apps	Установленные приложения
@@ -219,42 +266,56 @@ Island in the music's colour	Остров в цвет музыки
 It couldn't be put in that folder: {}	Не удалось поместить в эту папку: {}
 It couldn't be saved	Не удалось сохранить снимок экрана
 It couldn't be started: {}	Не удалось запустить: {}
+It is in the AI tab already.	Этот ассистент уже на вкладке ИИ.
 It is in {}	Расположение: {}
 It starts with Windows, for this account only.	Запускается вместе с Windows, только для этой учетной записи.
 It stays on your PC. Off in Settings, Tabs.	Данные хранятся на ПК. Отключить учёт можно в разделе «Параметры › Вкладки».
 Items to keep	Сколько элементов хранить
+Its level; a click opens the volume, the wheel over it turns it	Показывает громкость; щелчок открывает её, колёсико над значком меняет
 Its settings and history are gone too.	Его параметры и журнал тоже удалены.
 Its settings are kept for the next time.	Его параметры сохранены на будущее.
 Keep on the shelf	Оставить на полке
 Keep password copies	Сохранять скопированные пароли
 Keep pill	Оставить капсулу
+Keep room for the island	Оставлять место для острова
 Keep what you copy	Сохранять скопированное
+Keeps the clock pill visible even when a fullscreen app is open	Оставляет капсулу часов видимой даже в полноэкранных приложениях
 Kept in the Tools tab	Сохранено на вкладке «Инструменты»
+Keyboard language	Язык клавиатуры
+Keys are sealed for this Windows account	Ключи запечатаны для этой учётной записи Windows
 Language	Язык
 Language and region	Язык и регион
 Last: {}	Последнее: {}
 Last: {} · {}	Последнее: {} · {}
 Left	Слева
+Length	Длина
 LibreOffice couldn't convert that file	LibreOffice не удалось преобразовать этот файл
 LibreOffice isn't there any more	LibreOffice больше не найден
 LibreOffice took too long	LibreOffice слишком долго не отвечал
 Light	Светлая
+Line on Show desktop	Линия на «Показать рабочий стол»
 Links	Ссылки
+Listening for wake word	Ожидание слова активации
+Listening…	Слушаю…
 Live captions	Динамические субтитры
 Loading controls…	Загрузка элементов управления…
 Location	Расположение
 Lock screen	Экран блокировки
 Look for updates	Искать обновления
+Looking for apps on this PC…	Поиск приложений на этом ПК…
 Looking outside…	Смотрим в окно…
 Looking…	Поиск…
 Looking… Windows may ask for your location first	Поиск… Windows может сначала запросить ваше расположение
+Low	Низкая
 Lower shows more of what is behind the island and the dock	Чем ниже, тем лучше видно то, что за островом и доком
 Lyrics and colours while something plays	Текст песни и цвета во время воспроизведения
 Magnifier	Экранная лупа
 Main screen	Основной экран
 Make it…	Преобразовать в…
 Make them… (one PDF for all)	Преобразовать в… (один PDF для всех)
+Maximised and snapped windows stop below it	Развёрнутые и прикреплённые окна начинаются под ним
 Measuring…	Измерение…
+Medium	Средняя
 Memory	Память
 Microphone	Микрофон
 Microphone in use	Микрофон используется
@@ -265,6 +326,9 @@ Minimal	Минимализм
 Mirror Windows notifications in the island	Дублировать уведомления Windows на острове
 Mobile hotspot	Мобильный хот-спот
 Mobile hotspot isn't available on this connection	Мобильный хот-спот недоступен для этого подключения
+Model	Model
+Model name	Название модели
+Mono	Серый
 Mono audio	Монозвук
 More Bluetooth settings	Другие параметры Bluetooth
 More Wi-Fi settings	Другие параметры Wi-Fi
@@ -280,12 +344,17 @@ Music	Музыка
 Muted	Без звука
 Muted apps	Заглушенные приложения
 NET	СЕТЬ
+Name	Название
 Narrator	Экранный диктор
 Nature	Природа
 Nearby sharing	Обмен с устройствами поблизости
 Needs Office or LibreOffice (free)	Нужен Office или LibreOffice (бесплатно)
 Needs a password: opening Windows' Wi-Fi list	Нужен пароль: открываем список Wi-Fi Windows
 Network and internet	Сеть и Интернет
+Network on the dock	Сеть в доке
+Network speed always shown	Всегда показывать скорость сети
+Never	Никогда
+New chat	New chat
 New note	Новая заметка
 New notifications drop down from the island	Новые уведомления выпадают из острова
 New notifications from your apps show up here	Здесь появляются новые уведомления от приложений
@@ -294,9 +363,14 @@ Next to the original, which is unchanged	Рядом с оригиналом, к�
 Next: {}	Далее: {}
 Night light	Ночной свет
 Night light can't be changed on this Windows build	В этой сборке Windows нельзя изменить ночной свет
+No AI apps found on this PC.	ИИ-приложения на этом ПК не найдены.
+No API key is saved yet.	No API key is saved yet.
 No Wi-Fi adapter	Нет адаптера Wi-Fi
+No app is playing sound	Ни одно приложение не воспроизводит звук
+No app matches	Нет подходящих приложений
 No lyrics for this track	Нет текста для этой песни
 No matches	Нет совпадений
+No microphone found.	Микрофон не найден.
 No more fit	Больше не помещается
 No networks found	Сети не найдены
 No output device	Нет устройства вывода
@@ -306,10 +380,12 @@ No screenshot	Не удалось сделать снимок
 No sound device	Нет звукового устройства
 No wireless displays found	Беспроводные дисплеи не найдены
 None. Use the bell-off button on a notification to mute its app.	Нет. Чтобы заглушить приложение, нажмите кнопку с перечеркнутым колокольчиком в его уведомлении.
+None. Use the button on a clipboard item to skip its app.	Нет. Чтобы исключить приложение, нажмите кнопку у скопированного из него элемента буфера обмена.
 Normal	Обычная
 Not adjustable on this screen	Не настраивается на этом экране
 Not all converted	Преобразовано не все
 Not available	Недоступно
+Not connected	Нет подключения
 Not converted	Не преобразовано
 Not converted: {}	Не преобразовано: {}
 Not converted: {} and {} more	Не преобразовано: {} и еще {}
@@ -324,6 +400,7 @@ Nothing copied yet	Пока ничего не скопировано
 Nothing counted here yet	Экранное время ещё не записано
 Nothing on this day	В этот день ничего нет
 Nothing playing	Ничего не воспроизводится
+Nothing to do	Задач нет
 Notification access is off	Доступ к уведомлениям выключен
 Notifications	Уведомления
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	Уведомления не настроены: {}. Это можно сделать позже на вкладке «Уведомления».
@@ -336,11 +413,14 @@ Ocean	Океан
 Of the words in the island, the dock and Settings	Текста на острове, в доке и в параметрах
 Off	Откл.
 Off: nothing is counted. It never leaves your PC.	Если отключить вкладку, учёт экранного времени остановится. Данные останутся на ПК.
+Off: the Windows key still opens Start	Выкл.: клавиша Windows по-прежнему открывает «Пуск»
 Office couldn't be started	Не удалось запустить Office
 Office couldn't convert that file	Office не удалось преобразовать этот файл
 Office took too long	Office слишком долго не отвечал
+Ollama runs on this PC and needs no key.	Ollama работает на этом ПК и не требует ключа.
 On	Вкл.
 On GitHub, every 10 minutes; they are installed when you say so	На GitHub, каждые 10 минут; устанавливаются по вашей команде
+On the closed island, between the cover and the bars	На закрытом острове, между обложкой и полосками
 On the island, 10 minutes before each one starts	На острове, за 10 минут до начала каждого
 On the left, under “Settings for my calendars”, pick a calendar.	Слева в разделе «Настройки моих календарей» выберите календарь.
 One moment	Минутку
@@ -350,18 +430,22 @@ Only that screen's	Только этого экрана
 Opacity	Непрозрачность
 Open	Открыть
 Open Google Calendar's settings with the button below.	Откройте настройки Google Календаря кнопкой ниже.
-Open Outlook's shared calendar settings with the button below.	Откройте параметры общих календарей Outlook кнопкой ниже.
 Open Holmbar when you sign in	Открывать Holmbar при входе в систему
+Open Outlook's shared calendar settings with the button below.	Откройте параметры общих календарей Outlook кнопкой ниже.
+Open Settings	Open Settings
 Open Todoist's integration settings with the button below.	Откройте настройки интеграций Todoist кнопкой ниже.
 Open after hovering	Открывать после наведения
 Open config file	Открыть файл конфигурации
 Open corners	Углы в открытом виде
 Open data folder	Открыть папку данных
 Open height	Высота в открытом виде
+Open network	Открытая сеть
 Open width	Ширина в открытом виде
 Open {}	Открыть {}
+Opening {}	Открытие {}
 Opens Windows' search	Открывает поиск Windows
 Opens the Search tab from any app	Открывает вкладку «Поиск» из любого приложения
+Or copy a website's link or a program's path, then press Paste link.	Или скопируйте ссылку на сайт или путь к программе и нажмите «Вставить ссылку».
 Over maximised windows	Над развернутыми окнами
 PC screen only	Только экран компьютера
 Paired	Сопряжено
@@ -372,19 +456,14 @@ Pause notch	Приостановить вырез
 Paused	Пауза
 Permission wasn't given	Разрешение не получено
 Photos	Фотографии
+Pick a model first.	Pick a model first.
 Pick an area or a window, from any app	Выберите область или окно в любом приложении
 Pin to taskbar	Закрепить на панели задач
+Pinned	Закреплённые
 Pinned items are always kept	Закрепленные элементы сохраняются всегда
-Holmbar Settings	Параметры Holmbar
-Holmbar Setup	Установка Holmbar
-Holmbar is removed	Holmbar удален
-Holmbar is running	Holmbar запущен
-Holmbar is still in use: {}	Holmbar все еще используется: {}
-Holmbar is still running and couldn't be closed: {}	Holmbar все еще работает, и его не удалось закрыть: {}
-Holmbar isn't in that folder any more	Holmbar больше нет в этой папке
-Holmbar needs Windows 11.	Для Holmbar нужна Windows 11.
-Holmbar's controls on the island, or Windows' quick settings	Элементы управления Holmbar на острове или быстрые параметры Windows
-Holmbar's own dock	Собственный док Holmbar
+Player doesn't report progress	Плеер не передаёт прогресс воспроизведения
+Player to follow	Предпочитаемый плеер
+Pop up when Windows' banners are off	Показывать уведомления и без баннеров Windows
 Popup time	Время показа окон
 Popups	Всплывающие окна
 Power and battery	Питание и батарея
@@ -392,43 +471,57 @@ Press Enter to save	Нажмите Enter, чтобы сохранить
 Preview files with Space	Просмотр файлов клавишей Пробел
 Printers and scanners	Принтеры и сканеры
 Privacy and security	Конфиденциальность и защита
+Processing command	Обработка команды
 Project	Проецирование
 Project page	Страница проекта
+Providers	Провайдеры
 Push the pointer against the edge to bring the dock back	Подведите указатель к краю, чтобы вернуть док
 Quick	Быстрая
 Quick Controls	Быстрое управление
+Quick settings	Быстрые настройки
+Quick settings button	Кнопка быстрых настроек
 Quit	Выход
 RAM	ОЗУ
 Rain	Дождь
+Ready to paste; each one is saved in your Screenshots folder too	Готовы для вставки; каждый также сохраняется в папке «Снимки экрана»
 Recent	Недавние
+Recovering microphone…	Восстановление микрофона…
 Recovery	Восстановление
+Rejected	Отклонено
 Reminder	Напоминание
 Remote Desktop	Удаленный рабочий стол
 Remove	Удалить
 Remove Holmbar	Удалить Holmbar
 Remove Holmbar from this PC?	Удалить Holmbar с этого компьютера?
+Removed.	Удалено.
 Removing. Windows may ask for your permission…	Удаление. Windows может запросить разрешение…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Наведите указатель на остров вверху экрана, чтобы открыть его. Он запускается вместе с Windows; это и все остальное настраивается в его параметрах.
 Restart	Перезапустить
 Right	Справа
 Rose	Роза
 Same as Windows	Как в Windows
+Save	Сохранить
 Saved as {}	Сохранено как {}
 Saved just now	Сохранено только что
 Saved {} ago	Сохранено {} назад
+Saved.	Сохранено.
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	Скажите «Holmbar», затем «открой <приложение>»; речь обрабатывается только на этом ПК
 Say Yes when Windows asks	Нажмите «Да», когда Windows спросит
 Screen	Экран
 Screen time	Экранное время
+Screen {}	Экран {}
 Screens	Экраны
 Screenshot	Снимок экрана
 Screenshot key	Клавиши снимка экрана
 Screenshot taken	Снимок экрана сделан
+Scroll over the dock to turn the volume	Прокрутите над доком, чтобы изменить громкость
 Search	Поиск
 Search key	Клавиши поиска
 Search on the dock	Поиск в доке
 Search the web for “{}”	Искать «{}» в Интернете
 Second screen only	Только второй экран
 Secured	Защищено
+Sending to AI…	Отправка в ИИ…
 Set up	Настроить
 Setting up	Настройка
 Settings	Параметры
@@ -444,22 +537,31 @@ Show notch	Показать вырез
 Show notifications	Показывать уведомления
 Show tray icon	Показывать значок в трее
 Showers	Ливни
+Shown when you have more than one; a click switches	Виден при нескольких языках ввода. Щелчок меняет язык
 Shows when it's muted or in use; a click opens its settings	Виден, когда микрофон отключён или занят. Щелчок открывает параметры микрофона
 Shrink to a thin line so it never covers tabs	Сжимать в тонкую линию, чтобы не закрывать вкладки
 Side	Сторона
 Sign-in options	Варианты входа
 Size	Размер
+Skips the wake word and listens for one command	Пропускает слово-активатор и ждёт одну команду
 Snow	Снег
 Solid when closed	Непрозрачный в закрытом виде
 Some files are still in use: {}	Некоторые файлы еще используются: {}
+Song title on the closed island	Название песни на закрытом острове
 Sound	Звук
+Sound on the dock	Звук в доке
 Sound output	Вывод звука
 Space	Космос
 Space between an island dock and the screen edge	Расстояние между доком-островом и краем экрана
 Speakers	Динамики
+Speech recognition couldn't start.	Распознавание речи не удалось запустить.
 Start	Пуск
+Start at the top and add below, or centred along the side	Начинать сверху и добавлять ниже, или выравнивать по центру вдоль края
+Start button	Кнопка «Пуск»
+Start on the dock	«Пуск» на доке
 Start settings	Параметры меню «Пуск»
 Start with Windows	Запускать вместе с Windows
+Starting…	Запуск…
 Startup apps	Автозагрузка
 Startup, updates and where the island shows	Запуск, обновления и где показывается остров
 Sticky keys	Залипание клавиш
@@ -491,18 +593,30 @@ That kind of file can't be converted	Файлы такого типа нельз
 That link gives a web page, not a calendar: copy the secret (iCal) address.	Эта ссылка ведет на веб-страницу, а не на календарь: скопируйте секретный адрес (iCal).
 That picture couldn't be written	Не удалось записать изображение
 That time is over	Это время уже прошло
+The AI tab is full: hide one to add another.	Вкладка ИИ заполнена. Чтобы добавить ассистента, скройте другого.
+The Windows logo in your accent colour, or in Windows' blue	Логотип Windows в цвете акцента или в синем цвете Windows
+The clipboard has no link or program path.	В буфере обмена нет ссылки или пути к программе.
+The closed island stays a thin line; hover it to see the music	Закрытый остров остаётся тонкой линией; наведите указатель, чтобы увидеть музыку
 The dock sits in the middle of this edge	Док располагается посередине этого края
 The last ones show here	Здесь появятся последние снимки экрана
 The link didn't answer: check the internet connection, or copy it again.	Ссылка не отвечает: проверьте подключение к Интернету или скопируйте ее снова.
 The notch already shows the time when nothing is playing	Вырез и так показывает время, когда ничего не играет
+The one playing	Активный плеер
 The picture service didn't answer	Сервис изображений не ответил
+The provider couldn't answer that request. Check the model name.	The provider couldn't answer that request. Check the model name.
+The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider couldn't be removed.	Не удалось удалить провайдера.
 The provider couldn't be saved.	Не удалось сохранить провайдера.
+The provider had a problem. Try again later.	The provider had a problem. Try again later.
+The provider is busy right now. Try again in a moment.	The provider is busy right now. Try again in a moment.
+The provider refused the key. Check it in Settings.	The provider refused the key. Check it in Settings.
+The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 The shelf is full	Полка заполнена
 The update couldn't be put in place. Nothing has changed.	Не удалось установить обновление. Ничего не изменилось.
 The update is being fetched again	Обновление загружается повторно
 The weather service didn't answer	Сервис погоды не ответил
 The window couldn't be opened.	Не удалось открыть окно.
+Their copies stay out of the history	Содержимое, скопированное из этих приложений, не попадает в журнал.
 Theme	Тема
 Theme, shape and size of the island	Тема, форма и размер острова
 Themes	Темы
@@ -516,6 +630,9 @@ There is nothing to remove.	Удалять нечего.
 These never pop up	Уведомления этих приложений не всплывают на острове
 Thin line	Тонкая линия
 Thin line thickness	Толщина тонкой линии
+Thin line while music plays	Тонкая линия во время музыки
+Thinking...	Thinking...
+This application is not currently running.	Это приложение сейчас не запущено.
 This file can't be made into that format	Этот файл нельзя преобразовать в этот формат
 This file can't be read: {}	Не удается прочитать этот файл: {}
 This file couldn't be converted	Не удалось преобразовать этот файл
@@ -531,22 +648,27 @@ To {}  ·  {}%	В {}  ·  {}%
 Today	Сегодня
 Today {} to {}	Сегодня от {} до {}
 Today's	Обои дня
+Todo	Задачи
 Tomorrow	Завтра
 Tools	Инструменты
 Top	Сверху
 Touchpad	Сенсорная панель
 Town or city	Город или населенный пункт
+Tray icons	Значки в трее
 Troubleshoot	Устранение неполадок
 Try again	Повторить
 Try another word, or another tab	Попробуйте другое слово или другую вкладку
 Turn auto-hide off	Выключить автоскрытие
 Turn auto-hide on	Включить автоскрытие
+Turn off an app's banners in Windows to see it only here	Отключите баннеры приложения в Windows, чтобы видеть уведомления только на острове
+Turn on Speech in Windows Settings, Privacy and security.	Включите «Речь» в Параметрах Windows, «Конфиденциальность и защита».
 Turn on location for desktop apps to see networks	Включите доступ к расположению для классических приложений, чтобы видеть сети
 Turn on the color filter shortcut in Settings once	Один раз включите сочетание клавиш для цветовых фильтров в Параметрах
+Type a message…	Type a message…
 Type your town to see it here	Введите свой город, чтобы видеть погоду здесь
 Typing	Ввод
-Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	В разделе «Опубликовать календарь» выберите календарь и «Может просматривать все сведения», затем нажмите «Опубликовать».
 Under the record: the apps' icons, without their names	Под пластинкой: значки приложений, без их названий
+Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	В разделе «Опубликовать календарь» выберите календарь и «Может просматривать все сведения», затем нажмите «Опубликовать».
 Unknown title	Без названия
 Unpin from taskbar	Открепить от панели задач
 Unread badges	Значки непрочитанного
@@ -564,24 +686,38 @@ VPN	VPN
 Version {}	Версия {}
 Violet	Фиалка
 Voice access	Голосовой доступ
+Voice commands	Голосовые команды
+Voice is on	Голос включён
+Voice key	Голосовая клавиша
 Volume	Громкость
 Volume mixer	Микшер громкости
+Volume per app	Громкость приложений
+Volume with the wheel	Громкость колёсиком
+Volume, Wi-Fi and more in one click	Громкость, Wi-Fi и другое в один щелчок
 Wait for this one first	Сначала дождитесь завершения этого
+Wake word detected	Кодовое слово распознано
 Wallpaper	Обои
 Wallpapers	Обои
 Weather	Погода
+Website	Сайт
 What drops down from the island	Что выпадает из острова
 What the closed island shows	Что показывает закрытый остров
 What you copy, kept for later	Скопированное, сохраненное на потом
 Whatever you start shows up here	Здесь появится все, что вы запустите
+When a network connects or disconnects	Когда сеть подключается или отключается
 When nothing is playing	Когда ничего не играет
+When several apps have music, the island shows this one	Если музыку воспроизводят несколько приложений, на острове виден выбранный плеер
 Where Holmbar goes	Куда установить Holmbar
 Where things are kept, and the version	Где хранятся данные, и версия
+Which assistants the AI tab shows	Какие ассистенты показывает вкладка ИИ
 Which monitor shows the island	На каком мониторе показывать остров
+Which one? {}	Какой из них? {}
 Which tabs the open island has, and their keys	Какие вкладки есть у открытого острова и их клавиши
 While something plays	Во время воспроизведения
 Wi-Fi	Wi-Fi
 Wi-Fi is off	Wi-Fi выключен
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi или кабель. Щёлкните, чтобы увидеть скорость сети
+Wider while music plays, with the title and artist beside the cover	Шире, пока играет музыка: название и исполнитель рядом с обложкой
 Widgets	Виджеты
 Windows	Windows
 Windows Security	Безопасность Windows
@@ -590,6 +726,7 @@ Windows accent colour	Акцентный цвет Windows
 Windows asks for your permission once	Windows запросит разрешение один раз
 Windows asks once; Holmbar then restarts	Windows спросит один раз, затем Holmbar перезапустится
 Windows behind don't show through; music colours still do	Окна позади не просвечивают, а цвета музыки — да
+Windows blue	Синий Windows
 Windows can't read that picture	Windows не удается прочитать это изображение
 Windows couldn't join {}	Windows не удалось подключиться к {}
 Windows couldn't list Wi-Fi networks	Windows не удалось получить список сетей Wi-Fi
@@ -599,6 +736,7 @@ Windows didn't change the mobile hotspot	Windows не изменила моби�
 Windows didn't take the certificate	Windows не приняла сертификат
 Windows didn't take the picture	Windows не приняла изображение
 Windows didn't turn {} on	Не удалось включить: {}
+Windows go under the dock	Окна заходят под док
 Windows has no support for this file's format	Windows не поддерживает формат этого файла
 Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.	Windows не нашла ваши устройства Bluetooth. Если ее собственная страница Bluetooth тоже продолжает поиск, Windows может найти проблему.
 Windows kept {} on	Не удалось выключить: {}
@@ -608,8 +746,12 @@ Windows refused the change ({})	Windows отклонила изменение ({
 Windows' folder wasn't found	Папка Windows не найдена
 Windows' picture support is missing	В Windows нет поддержки изображений
 Windows' search isn't running, so files are left out	Поиск Windows не запущен, поэтому файлы не показываются
+Wired	Кабель
+With Auto-hide off: maximised windows fill the screen	При выключенном автоскрытии: развернутые окна занимают весь экран
 With Auto-hide on	При включенном автоскрытии
 With more than one screen	При нескольких экранах
+Without it, right-click the island for Settings and Quit	Без него щёлкните остров правой кнопкой для настроек и выхода
+Without it, the strip lights up only under the pointer	Без неё полоса подсвечивается только под указателем
 Working on it…	Выполняется…
 Write something down…	Запишите что-нибудь…
 W{}	Нед. {}
@@ -620,17 +762,20 @@ Your info	Ваши данные
 Your {} minute timer	Таймер на {} мин
 Yours	Ваши
 admin	админ
+heard nothing	ничего не расслышано
 min	мин
 not on this PC yet	пока нет на этом компьютере
 now	сейчас
 permission wasn't given	разрешение не получено
 there is no app to update	нет приложения для обновления
 under 1 min	менее 1 мин
+{} (HRESULT {})	{} (HRESULT {})
 {} PDFs	PDF: {}
 {} a day	{} в день
 {} bytes	{} Б
 {} days ago	{} дн. назад
 {} documents	Документов: {}
+{} done	Выполнено: {}
 {} events	Событий: {}
 {} files saved	Сохранено файлов: {}
 {} free	Свободно: {}
@@ -653,145 +798,3 @@ under 1 min	менее 1 мин
 {}d	{} дн.
 {}h	{} ч
 {}m	{} мин
-Open network	Открытая сеть
-Clear sky	Ясно
-Thin line while music plays	Тонкая линия во время музыки
-The closed island stays a thin line; hover it to see the music	Закрытый остров остаётся тонкой линией; наведите указатель, чтобы увидеть музыку
-Song title on the closed island	Название песни на закрытом острове
-Wider while music plays, with the title and artist beside the cover	Шире, пока играет музыка: название и исполнитель рядом с обложкой
-Windows go under the dock	Окна заходят под док
-With Auto-hide off: maximised windows fill the screen	При выключенном автоскрытии: развернутые окна занимают весь экран
-Line on Show desktop	Линия на «Показать рабочий стол»
-Without it, the strip lights up only under the pointer	Без неё полоса подсвечивается только под указателем
-Volume with the wheel	Громкость колёсиком
-Scroll over the dock to turn the volume	Прокрутите над доком, чтобы изменить громкость
-End task	Снять задачу
-Keyboard language	Язык клавиатуры
-Shown when you have more than one; a click switches	Виден при нескольких языках ввода. Щелчок меняет язык
-Start button	Кнопка «Пуск»
-The Windows logo in your accent colour, or in Windows' blue	Логотип Windows в цвете акцента или в синем цвете Windows
-Windows blue	Синий Windows
-Keep room for the island	Оставлять место для острова
-Maximised and snapped windows stop below it	Развёрнутые и прикреплённые окна начинаются под ним
-Volume per app	Громкость приложений
-No app is playing sound	Ни одно приложение не воспроизводит звук
-Length	Длина
-Fitted to its apps, or along the whole edge like Windows' taskbar	По размеру приложений или вдоль всего края, как панель задач Windows
-Fit	По размеру
-Full width	Во всю ширину
-Full over maximised windows	Во всю ширину над развёрнутыми окнами
-Network on the dock	Сеть в доке
-Wi-Fi or cable; a click shows how fast it is	Wi-Fi или кабель. Щёлкните, чтобы увидеть скорость сети
-Network speed always shown	Всегда показывать скорость сети
-Down and up beside the icon, every second	Загрузка и отдача рядом со значком, каждую секунду
-Sound on the dock	Звук в доке
-Its level; a click opens the volume, the wheel over it turns it	Показывает громкость; щелчок открывает её, колёсико над значком меняет
-Quick settings	Быстрые настройки
-Wired	Кабель
-Not connected	Нет подключения
-Mono	Серый
-Quick settings button	Кнопка быстрых настроек
-Never	Никогда
-Add a reminder, e.g. Meeting 15:30	Добавьте напоминание, например: Встреча 15:30
-Volume, Wi-Fi and more in one click	Громкость, Wi-Fi и другое в один щелчок
-Desktop PCs only	Только настольные ПК
-Find an app	Найти приложение
-No app matches	Нет подходящих приложений
-Apps not kept	Исключённые приложения
-Their copies stay out of the history	Содержимое, скопированное из этих приложений, не попадает в журнал.
-None. Use the button on a clipboard item to skip its app.	Нет. Чтобы исключить приложение, нажмите кнопку у скопированного из него элемента буфера обмена.
-Ready to paste; each one is saved in your Screenshots folder too	Готовы для вставки; каждый также сохраняется в папке «Снимки экрана»
-Without it, right-click the island for Settings and Quit	Без него щёлкните остров правой кнопкой для настроек и выхода
-AI apps on this PC, a website, or any program	ИИ-приложения на этом ПК, сайт или любая программа
-Add a task, e.g. Pay rent friday	Добавьте задачу, например: Оплатить аренду 18:00
-Add your own	Добавить свои
-Apps show up here once they play something.	Приложения появятся здесь, когда что-то воспроизведут.
-Assistants	Ассистенты
-Automatic	Автоматически
-Click one to show or hide it in the AI tab	Нажмите на ассистента, чтобы показать или скрыть его на вкладке ИИ
-Click to add	Нажмите, чтобы добавить
-It is in the AI tab already.	Этот ассистент уже на вкладке ИИ.
-Looking for apps on this PC…	Поиск приложений на этом ПК…
-No AI apps found on this PC.	ИИ-приложения на этом ПК не найдены.
-Nothing to do	Задач нет
-Or copy a website's link or a program's path, then press Paste link.	Или скопируйте ссылку на сайт или путь к программе и нажмите «Вставить ссылку».
-Player to follow	Предпочитаемый плеер
-The AI tab is full: hide one to add another.	Вкладка ИИ заполнена. Чтобы добавить ассистента, скройте другого.
-The clipboard has no link or program path.	В буфере обмена нет ссылки или пути к программе.
-The one playing	Активный плеер
-Website	Сайт
-When several apps have music, the island shows this one	Если музыку воспроизводят несколько приложений, на острове виден выбранный плеер
-Which assistants the AI tab shows	Какие ассистенты показывает вкладка ИИ
-Pop up when Windows' banners are off	Показывать уведомления и без баннеров Windows
-Turn off an app's banners in Windows to see it only here	Отключите баннеры приложения в Windows, чтобы видеть уведомления только на острове
-Start on the dock	«Пуск» на доке
-Off: the Windows key still opens Start	Выкл.: клавиша Windows по-прежнему открывает «Пуск»
-Todo	Задачи
-{} done	Выполнено: {}
-Clock while music plays	Часы во время музыки
-On the closed island, between the cover and the bars	На закрытом острове, между обложкой и полосками
-Disconnected	Отключено
-When a network connects or disconnects	Когда сеть подключается или отключается
-Bluetooth devices disconnecting	Отключение устройств Bluetooth
-Frequent	Частые
-Pinned	Закреплённые
-Tray icons	Значки в трее
-Hidden	Скрыт
-Centred	По центру
-From the top	Сверху
-Icons on a side dock	Значки на боковой панели
-Start at the top and add below, or centred along the side	Начинать сверху и добавлять ниже, или выравнивать по центру вдоль края
-Player doesn't report progress	Плеер не передаёт прогресс воспроизведения
-Always show clock in fullscreen	Всегда показывать часы в полноэкранном режиме
-Keeps the clock pill visible even when a fullscreen app is open	Оставляет капсулу часов видимой даже в полноэкранных приложениях
-Chat	Chat
-Back	Back
-New chat	New chat
-Model	Model
-Type a message…	Type a message…
-Thinking...	Thinking...
-No API key is saved yet.	No API key is saved yet.
-Open Settings	Open Settings
-Pick a model first.	Pick a model first.
-Add an API key in Settings.	Add an API key in Settings.
-The provider refused the key. Check it in Settings.	The provider refused the key. Check it in Settings.
-The provider is busy right now. Try again in a moment.	The provider is busy right now. Try again in a moment.
-The provider had a problem. Try again later.	The provider had a problem. Try again later.
-The provider couldn't answer that request. Check the model name.	The provider couldn't answer that request. Check the model name.
-The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
-The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
-Add a web address for the custom provider.	Add a web address for the custom provider.
-Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Разрешите настольным приложениям использовать микрофон в Параметрах Windows, «Конфиденциальность и защита», «Микрофон».
-Closing {}	Закрытие {}
-Ctrl+Alt+H	Ctrl+Alt+H
-Ctrl+Alt+Space	Ctrl+Alt+Пробел
-I didn't catch that	Я не расслышал
-Install a Windows speech language.	Установите речевой язык Windows.
-Listening…	Слушаю…
-No microphone found.	Микрофон не найден.
-Opening {}	Открытие {}
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	Скажите «Holmbar», затем «открой <приложение>»; речь обрабатывается только на этом ПК
-Skips the wake word and listens for one command	Пропускает слово-активатор и ждёт одну команду
-Turn on Speech in Windows Settings, Privacy and security.	Включите «Речь» в Параметрах Windows, «Конфиденциальность и защита».
-Voice control	Голосовое управление
-Voice key	Голосовая клавиша
-Which one? {}	Какой из них? {}
-Voice is on	Голос включён
-Hotkey pressed	Клавиша нажата
-heard nothing	ничего не расслышано
-Heard: {} ({})	Расслышано: {} ({})
-High	Высокая
-Medium	Средняя
-Low	Низкая
-Rejected	Отклонено
-{} (HRESULT {})	{} (HRESULT {})
-Speech recognition couldn't start.	Распознавание речи не удалось запустить.
-Allow Holmbar to use the microphone in Windows Settings.	Разрешите Holmbar использовать микрофон в параметрах Windows.
-Allow apps to use the microphone in Windows Settings.	Разрешите приложениям использовать микрофон в параметрах Windows.
-Click to open Settings	Нажмите, чтобы открыть параметры
-
-Application not found. Please check the application name or install it first.	Приложение не найдено. Проверьте название приложения или сначала установите его.
-Processing command	Обработка команды
-Recovering microphone…	Восстановление микрофона…
-This application is not currently running.	Это приложение сейчас не запущено.
-Wake word detected	Кодовое слово распознано

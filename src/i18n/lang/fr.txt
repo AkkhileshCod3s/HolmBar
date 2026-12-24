@@ -5,6 +5,7 @@
 # or write {0}, {1}... to put the values in another order.
 # Lines starting with # are comments. Text with no line here shows in English.
 # Don't translate Holmbar, Windows, or names of other products.
+
 +{} background	+{} en arrière-plan
 +{} more	+{} autres
 0 min	0 min
@@ -13,6 +14,7 @@
 A note before events	Une alerte avant les événements
 A thin strip at the end of the dock	Une fine bande au bout du dock
 AI	IA
+AI apps on this PC, a website, or any program	Apps d'IA sur ce PC, un site web ou n'importe quel programme
 AI providers	Fournisseurs d'IA
 API key	Clé d'API
 API keys and models for the Chat view	Clés d'API et modèles pour la vue Chat
@@ -22,25 +24,40 @@ Accessibility	Accessibilité
 Activation	Activation
 Add a model name.	Ajoutez un nom de modèle.
 Add a name for the custom provider.	Ajoutez un nom pour le fournisseur personnalisé.
+Add a reminder, e.g. Meeting 15:30	Ajouter un rappel, ex. Réunion 15:30
+Add a task, e.g. Pay rent friday	Ajouter une tâche, ex. Payer le loyer 18:00
 Add a time, like 6pm or tomorrow	Ajoutez une heure, comme 18:00 ou « tomorrow »
+Add a web address for the custom provider.	Add a web address for the custom provider.
+Add an API key in Settings.	Add an API key in Settings.
 Add an API key.	Ajoutez une clé d'API.
+Add your own	Ajouter les vôtres
 Airplane mode	Mode Avion
 All	Tout
 All apps	Toutes les applications
 All day	Toute la journée
+Allow Holmbar to use the microphone in Windows Settings.	Autorisez Holmbar à utiliser le microphone dans les paramètres Windows.
+Allow apps to use the microphone in Windows Settings.	Autorisez les applications à utiliser le microphone dans les paramètres Windows.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Autorisez les applications bureau à utiliser le microphone dans Paramètres Windows, Confidentialité et sécurité, Microphone.
 Allow it in Windows Settings › Privacy & security › Notifications	Autorisez-le dans Paramètres Windows › Confidentialité et sécurité › Notifications
 Alt+Space	Alt+Espace
 Always	Toujours
+Always show clock in fullscreen	Toujours afficher l'horloge en plein écran
 Animation speed	Vitesse d'animation
 Anime	Anime
 App	Application
 Appearance	Apparence
+Application not found. Please check the application name or install it first.	Application introuvable. Vérifiez le nom de l'application ou installez-la d'abord.
 Apps listed in the Task Manager tab	Applications de l'onglet Gestionnaire des tâches
+Apps not kept	Applications exclues
 Apps on each screen	Applications sur chaque écran
+Apps show up here once they play something.	Les apps apparaissent ici dès qu'elles lisent quelque chose.
 Apps, Windows settings and your files, by name	Applications, paramètres Windows et vos fichiers, par nom
 Area	Zone
+Assistants	Assistants
 Auto	Auto
 Auto-hide	Masquage auto
+Automatic	Automatique
+Back	Back
 Background	Arrière-plan
 Base URL	URL de base
 Battery opens	La batterie ouvre
@@ -49,20 +66,12 @@ Black	Noir
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth et appareils
 Bluetooth devices	Appareils Bluetooth
+Bluetooth devices disconnecting	Appareils Bluetooth qui se déconnectent
 Bluetooth is off	Bluetooth désactivé
 Bottom	Bas
 Brightness	Luminosité
-Built-in screen	Écran intégré
-Keys are sealed for this Windows account	Les clés sont scellées pour ce compte Windows
-Model name	Nom du modèle
-Name	Nom
-Ollama runs on this PC and needs no key.	Ollama fonctionne sur ce PC et n'a pas besoin de clé.
-Providers	Fournisseurs
-Removed.	Supprimé.
-Save	Enregistrer
-Saved.	Enregistré.
-Screen {}	Écran {}
 Brightness can't be changed on this screen	Impossible de modifier la luminosité de cet écran
+Built-in screen	Écran intégré
 Busy	Occupé
 CPU	CPU
 Calendar	Calendrier
@@ -72,8 +81,10 @@ Can't be read	Illisible
 Cancel	Annuler
 Caps Lock	Verr. Maj
 Cast	Caster
+Centred	Centré
 Change	Modifier
 Changing…	Modification…
+Chat	Chat
 Check for updates	Rechercher des mises à jour
 Checking the link…	Vérification du lien…
 Choose files	Choisir des fichiers
@@ -81,8 +92,12 @@ City	Ville
 Clear	Effacer
 Clear all	Tout effacer
 Clear all?	Tout effacer ?
+Clear sky	Ciel dégagé
 Clear unpinned?	Effacer les éléments non épinglés ?
 Clear?	Effacer ?
+Click one to show or hide it in the AI tab	Cliquez sur un assistant pour l’afficher ou le masquer dans l’onglet IA
+Click to add	Cliquer pour ajouter
+Click to open Settings	Cliquez pour ouvrir les paramètres
 Clicking an item also pastes it where you were typing	Cliquer sur un élément le colle aussi là où vous écriviez
 Clipboard	Presse-papiers
 Clipboard history	Historique du Presse-papiers
@@ -90,14 +105,16 @@ Clipboard history, screenshots and wallpapers	Historique du Presse-papiers, capt
 Clipboard settings	Paramètres du Presse-papiers
 Clock	Horloge
 Clock on the dock	Horloge sur le dock
+Clock size	Taille de l'horloge
+Clock while music plays	Horloge pendant la musique
 Close	Fermer
 Close after leaving	Délai avant fermeture
 Close all windows	Fermer toutes les fenêtres
 Close window	Fermer la fenêtre
 Closed corners	Coins (fermé)
 Closed height	Hauteur (fermé)
-Clock size	Taille de l'horloge
 Closed width	Largeur (fermé)
+Closing {}	Fermeture de {}
 Closing…	Fermeture…
 Cloudy	Nuageux
 Color filters	Filtres de couleur
@@ -121,6 +138,8 @@ Couldn't keep a copy of your own wallpaper, so nothing was changed	Impossible de
 Couldn't save the picture	Impossible d'enregistrer l'image
 Couldn't save the picture: {}	Impossible d'enregistrer l'image : {}
 Counts an app's new notifications on its icon	Affiche le nombre de nouvelles notifications sur l'icône de l'application
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+Espace
 Ctrl+Print Screen	Ctrl+Impr. écran
 Ctrl+Shift+S	Ctrl+Maj+S
 Ctrl+Space	Ctrl+Espace
@@ -133,8 +152,11 @@ Date and time	Date et heure
 Default apps	Applications par défaut
 Delete it?	Le supprimer ?
 Delete settings and history too	Supprimer aussi les paramètres et l'historique
+Desktop PCs only	PC de bureau uniquement
 Disconnect	Se déconnecter
+Disconnected	Déconnecté
 Display	Écran
+Down and up beside the icon, every second	Réception et envoi à côté de l'icône, chaque seconde
 Drag all	Tout glisser
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Faites glisser sur une zone ou cliquez sur une fenêtre  ·  Entrée prend tout  ·  Échap
 Drive {}	Lecteur {}
@@ -146,6 +168,7 @@ Duplicate	Dupliquer
 Dynamic Island and dock	Dynamic Island et dock
 Empty pill	Pilule vide
 End	Terminer
+End task	Fin de tâche
 Energy saver	Économiseur d'énergie
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Entrée ouvre  ·  Ctrl+Entrée affiche le dossier  ·  Échap ferme
 Events from the calendars you use	Événements de vos calendriers
@@ -154,7 +177,10 @@ Extend	Étendre
 Fetched from LRCLIB using only the song title and artist	Récupérées sur LRCLIB à partir du titre et de l'artiste uniquement
 File shelf	Étagère à fichiers
 Files	Fichiers
+Find an app	Trouver une app
 Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Trouvez « Calendar Subscription URL » (ou « Project calendar feed » pour un projet).
+Fit	Ajusté
+Fitted to its apps, or along the whole edge like Windows' taskbar	Ajusté à ses applications, ou sur tout le bord comme la barre des tâches de Windows
 Floating	Flottant
 Floating shape only	Forme flottante uniquement
 Fog	Brouillard
@@ -169,7 +195,11 @@ Force end	Forcer l'arrêt
 Forest	Forêt
 Found 1 event in {} ✓	1 événement trouvé dans {} ✓
 Found {} events in {} ✓	{} événements trouvés dans {} ✓
+Frequent	Fréquents
 From the section you switch "Daily" on for in the Wallpapers tab	De la section où vous activez « Quotidien » dans l'onglet Fonds d'écran
+From the top	En haut
+Full over maximised windows	Pleine largeur sur les fenêtres agrandies
+Full width	Pleine largeur
 GPU	GPU
 Game Mode	Mode Jeu
 Games and videos get the whole screen	Les jeux et vidéos occupent tout l'écran
@@ -186,13 +216,27 @@ Graphite	Graphite
 Hang from the edge like the notch, or float above it	Accroché au bord comme l'encoche, ou flottant au-dessus
 Hanging	Suspendu
 Hanging joins the top edge like a laptop notch	Suspendu : collé au bord supérieur comme l'encoche d'un portable
+Heard: {} ({})	Entendu : {} ({})
 Heavy rain	Fortes pluies
+Hidden	Masqué
 Hidden (password). Click to copy it again.	Masqué (mot de passe). Cliquez pour le recopier.
 Hidden on screen and encrypted for your Windows account	Masqués à l'écran et chiffrés pour votre compte Windows
 Hide in fullscreen	Masquer en plein écran
 Hide the dock	Masquer le dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Masque la barre des tâches Windows quand activé. Clic droit sur le dock pour Afficher la barre des tâches Windows.
+High	Élevé
 Hold it down and drag	Maintenez enfoncé et faites glisser
+Holmbar Settings	Paramètres de Holmbar
+Holmbar Setup	Installation de Holmbar
+Holmbar is removed	Holmbar a été supprimé
+Holmbar is running	Holmbar est en cours d'exécution
+Holmbar is still in use: {}	Holmbar est toujours utilisé : {}
+Holmbar is still running and couldn't be closed: {}	Holmbar est toujours en cours d'exécution et n'a pas pu être fermé : {}
+Holmbar isn't in that folder any more	Holmbar n'est plus dans ce dossier
+Holmbar needs Windows 11.	Holmbar nécessite Windows 11.
+Holmbar's controls on the island, or Windows' quick settings	Les contrôles Holmbar sur l'îlot, ou les paramètres rapides de Windows
+Holmbar's own dock	Le dock de Holmbar
+Hotkey pressed	Touche pressée
 How fast the dock moves	Vitesse de déplacement du dock
 How large the app icons are	Taille des icônes d'application
 How long the pointer rests before it opens	Durée de survol avant l'ouverture
@@ -200,13 +244,16 @@ How long volume, caps lock… popups stay	Durée d'affichage des popups (volume,
 How quickly the island opens and closes	Vitesse d'ouverture et de fermeture de l'îlot
 How thick the dock is	Épaisseur du dock
 How thick the line is over maximised windows	Épaisseur de la ligne sur les fenêtres agrandies
+I didn't catch that	Je n'ai pas compris
 Icon size	Taille des icônes
 Icon zoom	Zoom des icônes
 Icons grow under the pointer	Les icônes grossissent sous le pointeur
+Icons on a side dock	Icônes sur un dock latéral
 Images	Images
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	Dans l'Explorateur et sur le Bureau ; les flèches passent au suivant, Espace ou Échap ferme
 In {} days	Dans {} jours
 Install	Installer
+Install a Windows speech language.	Installez une langue vocale Windows.
 Install and restart	Installer et redémarrer
 Install update	Installer la mise à jour
 Installed apps	Applications installées
@@ -219,42 +266,56 @@ Island in the music's colour	Îlot aux couleurs de la musique
 It couldn't be put in that folder: {}	Impossible de le placer dans ce dossier : {}
 It couldn't be saved	Impossible d’enregistrer la capture
 It couldn't be started: {}	Impossible de le démarrer : {}
+It is in the AI tab already.	Cet assistant figure déjà dans l’onglet IA.
 It is in {}	Il se trouve dans {}
 It starts with Windows, for this account only.	Il démarre avec Windows, pour ce compte uniquement.
 It stays on your PC. Off in Settings, Tabs.	Données stockées sur ce PC. Désactivez le suivi dans Paramètres › Onglets.
 Items to keep	Éléments à conserver
+Its level; a click opens the volume, the wheel over it turns it	Affiche le volume ; un clic l'ouvre, la molette dessus le règle
 Its settings and history are gone too.	Ses paramètres et son historique ont aussi été supprimés.
 Its settings are kept for the next time.	Ses paramètres sont conservés pour la prochaine fois.
 Keep on the shelf	Garder sur l'étagère
 Keep password copies	Conserver les mots de passe copiés
 Keep pill	Garder la pilule
+Keep room for the island	Réserver de la place pour l'îlot
 Keep what you copy	Conserver ce que vous copiez
+Keeps the clock pill visible even when a fullscreen app is open	Garde la pilule d'horloge visible même en plein écran
 Kept in the Tools tab	Conservé dans l'onglet Outils
+Keyboard language	Langue du clavier
+Keys are sealed for this Windows account	Les clés sont scellées pour ce compte Windows
 Language	Langue
 Language and region	Langue et région
 Last: {}	Dernier : {}
 Last: {} · {}	Dernier : {} · {}
 Left	Gauche
+Length	Longueur
 LibreOffice couldn't convert that file	LibreOffice n'a pas pu convertir ce fichier
 LibreOffice isn't there any more	LibreOffice n'est plus installé
 LibreOffice took too long	LibreOffice a mis trop de temps
 Light	Clair
+Line on Show desktop	Ligne sur Afficher le Bureau
 Links	Liens
+Listening for wake word	En attente du mot d'activation
+Listening…	J'écoute…
 Live captions	Sous-titres en direct
 Loading controls…	Chargement des contrôles…
 Location	Localisation
 Lock screen	Écran de verrouillage
 Look for updates	Rechercher les mises à jour
+Looking for apps on this PC…	Recherche des apps sur ce PC…
 Looking outside…	Coup d'œil dehors…
 Looking…	Recherche…
 Looking… Windows may ask for your location first	Recherche… Windows peut d'abord demander votre position
+Low	Bas
 Lower shows more of what is behind the island and the dock	Plus bas, on voit mieux ce qui est derrière l'îlot et le dock
 Lyrics and colours while something plays	Paroles et couleurs pendant la lecture
 Magnifier	Loupe
 Main screen	Écran principal
 Make it…	Convertir en…
 Make them… (one PDF for all)	Convertir en… (un seul PDF)
+Maximised and snapped windows stop below it	Les fenêtres agrandies et ancrées s'arrêtent en dessous
 Measuring…	Mesure…
+Medium	Moyen
 Memory	Mémoire
 Microphone	Microphone
 Microphone in use	Microphone utilisé
@@ -265,6 +326,9 @@ Minimal	Minimaliste
 Mirror Windows notifications in the island	Reproduire les notifications Windows dans l'îlot
 Mobile hotspot	Point d'accès mobile
 Mobile hotspot isn't available on this connection	Point d'accès mobile indisponible sur cette connexion
+Model	Model
+Model name	Nom du modèle
+Mono	Gris
 Mono audio	Audio mono
 More Bluetooth settings	Plus de paramètres Bluetooth
 More Wi-Fi settings	Plus de paramètres Wi-Fi
@@ -280,12 +344,17 @@ Music	Musique
 Muted	Muet
 Muted apps	Applications en sourdine
 NET	RÉSEAU
+Name	Nom
 Narrator	Narrateur
 Nature	Nature
 Nearby sharing	Partage de proximité
 Needs Office or LibreOffice (free)	Nécessite Office ou LibreOffice (gratuit)
 Needs a password: opening Windows' Wi-Fi list	Mot de passe requis : ouverture de la liste Wi-Fi de Windows
 Network and internet	Réseau et Internet
+Network on the dock	Réseau sur le dock
+Network speed always shown	Débit réseau toujours affiché
+Never	Jamais
+New chat	New chat
 New note	Nouvelle note
 New notifications drop down from the island	Les nouvelles notifications descendent de l'îlot
 New notifications from your apps show up here	Les nouvelles notifications de vos applications s'affichent ici
@@ -294,9 +363,14 @@ Next to the original, which is unchanged	À côté de l'original, qui reste inta
 Next: {}	Prochain : {}
 Night light	Éclairage nocturne
 Night light can't be changed on this Windows build	Impossible de modifier l'éclairage nocturne sur cette build de Windows
+No AI apps found on this PC.	Aucune app d'IA trouvée sur ce PC.
+No API key is saved yet.	No API key is saved yet.
 No Wi-Fi adapter	Aucune carte Wi-Fi
+No app is playing sound	Aucune application ne joue de son
+No app matches	Aucune app ne correspond
 No lyrics for this track	Pas de paroles pour ce titre
 No matches	Aucun résultat
+No microphone found.	Aucun microphone trouvé.
 No more fit	Plus de place
 No networks found	Aucun réseau trouvé
 No output device	Aucun périphérique de sortie
@@ -306,10 +380,12 @@ No screenshot	Échec de la capture
 No sound device	Aucun périphérique audio
 No wireless displays found	Aucun écran sans fil trouvé
 None. Use the bell-off button on a notification to mute its app.	Aucune. Utilisez le bouton cloche barrée d'une notification pour mettre son application en sourdine.
+None. Use the button on a clipboard item to skip its app.	Aucune. Pour exclure une application, utilisez le bouton de l’un de ses éléments dans le presse-papiers.
 Normal	Normal
 Not adjustable on this screen	Non réglable sur cet écran
 Not all converted	Conversion partielle
 Not available	Non disponible
+Not connected	Non connecté
 Not converted	Non converti
 Not converted: {}	Non converti : {}
 Not converted: {} and {} more	Non convertis : {} et {} autres
@@ -324,6 +400,7 @@ Nothing copied yet	Rien n'a encore été copié
 Nothing counted here yet	Aucun temps d’écran enregistré
 Nothing on this day	Rien ce jour-là
 Nothing playing	Aucune lecture
+Nothing to do	Rien à faire
 Notification access is off	L'accès aux notifications est désactivé
 Notifications	Notifications
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	Notifications non configurées : {}. Vous pourrez le faire plus tard dans l'onglet Notifications.
@@ -336,11 +413,14 @@ Ocean	Océan
 Of the words in the island, the dock and Settings	Des textes de l'îlot, du dock et des Paramètres
 Off	Désactivé
 Off: nothing is counted. It never leaves your PC.	Désactiver cet onglet arrête le suivi du temps d’écran. Les données restent sur votre PC.
+Off: the Windows key still opens Start	Désactivé : la touche Windows ouvre toujours Démarrer
 Office couldn't be started	Impossible de démarrer Office
 Office couldn't convert that file	Office n'a pas pu convertir ce fichier
 Office took too long	Office a mis trop de temps
+Ollama runs on this PC and needs no key.	Ollama fonctionne sur ce PC et n'a pas besoin de clé.
 On	Activé
 On GitHub, every 10 minutes; they are installed when you say so	Sur GitHub, toutes les 10 minutes ; installées quand vous le décidez
+On the closed island, between the cover and the bars	Sur l'île fermée, entre la pochette et les barres
 On the island, 10 minutes before each one starts	Sur l'îlot, 10 minutes avant chaque début
 On the left, under “Settings for my calendars”, pick a calendar.	À gauche, sous « Paramètres de mes agendas », choisissez un agenda.
 One moment	Un instant
@@ -350,18 +430,22 @@ Only that screen's	Celles de cet écran
 Opacity	Opacité
 Open	Ouvrir
 Open Google Calendar's settings with the button below.	Ouvrez les paramètres de Google Agenda avec le bouton ci-dessous.
-Open Outlook's shared calendar settings with the button below.	Ouvrez les paramètres des calendriers partagés d'Outlook avec le bouton ci-dessous.
 Open Holmbar when you sign in	Ouvrir Holmbar à l'ouverture de session
+Open Outlook's shared calendar settings with the button below.	Ouvrez les paramètres des calendriers partagés d'Outlook avec le bouton ci-dessous.
+Open Settings	Open Settings
 Open Todoist's integration settings with the button below.	Ouvrez les paramètres d'intégration de Todoist avec le bouton ci-dessous.
 Open after hovering	Délai avant ouverture
 Open config file	Ouvrir le fichier de configuration
 Open corners	Coins (ouvert)
 Open data folder	Ouvrir le dossier de données
 Open height	Hauteur (ouvert)
+Open network	Réseau ouvert
 Open width	Largeur (ouvert)
 Open {}	Ouvrir {}
+Opening {}	Ouverture de {}
 Opens Windows' search	Ouvre la recherche Windows
 Opens the Search tab from any app	Ouvre l'onglet Recherche depuis n'importe quelle application
+Or copy a website's link or a program's path, then press Paste link.	Ou copiez le lien d'un site web ou le chemin d'un programme, puis appuyez sur Coller le lien.
 Over maximised windows	Sur les fenêtres agrandies
 PC screen only	Écran du PC uniquement
 Paired	Associé
@@ -372,19 +456,14 @@ Pause notch	Suspendre l'encoche
 Paused	En pause
 Permission wasn't given	Autorisation refusée
 Photos	Photos
+Pick a model first.	Pick a model first.
 Pick an area or a window, from any app	Choisissez une zone ou une fenêtre, depuis n'importe quelle application
 Pin to taskbar	Épingler à la barre des tâches
+Pinned	Épinglés
 Pinned items are always kept	Les éléments épinglés sont toujours conservés
-Holmbar Settings	Paramètres de Holmbar
-Holmbar Setup	Installation de Holmbar
-Holmbar is removed	Holmbar a été supprimé
-Holmbar is running	Holmbar est en cours d'exécution
-Holmbar is still in use: {}	Holmbar est toujours utilisé : {}
-Holmbar is still running and couldn't be closed: {}	Holmbar est toujours en cours d'exécution et n'a pas pu être fermé : {}
-Holmbar isn't in that folder any more	Holmbar n'est plus dans ce dossier
-Holmbar needs Windows 11.	Holmbar nécessite Windows 11.
-Holmbar's controls on the island, or Windows' quick settings	Les contrôles Holmbar sur l'îlot, ou les paramètres rapides de Windows
-Holmbar's own dock	Le dock de Holmbar
+Player doesn't report progress	Le lecteur ne transmet pas la progression
+Player to follow	Lecteur préféré
+Pop up when Windows' banners are off	Afficher les alertes même sans bannière Windows
 Popup time	Durée des popups
 Popups	Popups
 Power and battery	Alimentation et batterie
@@ -392,43 +471,57 @@ Press Enter to save	Appuyez sur Entrée pour enregistrer
 Preview files with Space	Aperçu des fichiers avec Espace
 Printers and scanners	Imprimantes et scanners
 Privacy and security	Confidentialité et sécurité
+Processing command	Traitement de la commande
 Project	Projeter
 Project page	Page du projet
+Providers	Fournisseurs
 Push the pointer against the edge to bring the dock back	Poussez le pointeur contre le bord pour faire revenir le dock
 Quick	Rapide
 Quick Controls	Contrôles rapides
+Quick settings	Paramètres rapides
+Quick settings button	Bouton Paramètres rapides
 Quit	Quitter
 RAM	RAM
 Rain	Pluie
+Ready to paste; each one is saved in your Screenshots folder too	Prêtes à coller ; chacune est aussi enregistrée dans votre dossier Captures d'écran
 Recent	Récents
+Recovering microphone…	Récupération du microphone…
 Recovery	Récupération
+Rejected	Rejeté
 Reminder	Rappel
 Remote Desktop	Bureau à distance
 Remove	Supprimer
 Remove Holmbar	Supprimer Holmbar
 Remove Holmbar from this PC?	Supprimer Holmbar de ce PC ?
+Removed.	Supprimé.
 Removing. Windows may ask for your permission…	Suppression. Windows peut vous demander l'autorisation…
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Placez le pointeur sur l'îlot en haut de l'écran pour l'ouvrir. Il démarre avec Windows ; ce réglage et tous les autres sont dans ses Paramètres.
 Restart	Redémarrer
 Right	Droite
 Rose	Rose
 Same as Windows	Comme Windows
+Save	Enregistrer
 Saved as {}	Enregistré sous {}
 Saved just now	Enregistré à l'instant
 Saved {} ago	Enregistré il y a {}
+Saved.	Enregistré.
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	Dites « Holmbar » puis « ouvre <app> » ; la parole est vérifiée sur ce PC uniquement
 Say Yes when Windows asks	Répondez Oui quand Windows le demande
 Screen	Écran
 Screen time	Temps d'écran
+Screen {}	Écran {}
 Screens	Écrans
 Screenshot	Capture d'écran
 Screenshot key	Touche de capture
 Screenshot taken	Capture effectuée
+Scroll over the dock to turn the volume	Faites défiler sur le dock pour régler le volume
 Search	Recherche
 Search key	Touche de recherche
 Search on the dock	Recherche sur le dock
 Search the web for “{}”	Rechercher « {} » sur le web
 Second screen only	Deuxième écran uniquement
 Secured	Sécurisé
+Sending to AI…	Envoi à l'IA…
 Set up	Configurer
 Setting up	Configuration
 Settings	Paramètres
@@ -444,22 +537,31 @@ Show notch	Afficher l'encoche
 Show notifications	Afficher les notifications
 Show tray icon	Afficher l'icône de notification
 Showers	Averses
+Shown when you have more than one; a click switches	Visible si le clavier a plusieurs langues. Cliquez pour changer de langue
 Shows when it's muted or in use; a click opens its settings	Visible si le micro est coupé ou utilisé. Cliquez pour ouvrir ses paramètres
 Shrink to a thin line so it never covers tabs	Se réduit à une fine ligne pour ne jamais masquer les onglets
 Side	Côté
 Sign-in options	Options de connexion
 Size	Taille
+Skips the wake word and listens for one command	Ignore le mot d'activation et écoute une commande
 Snow	Neige
 Solid when closed	Opaque une fois fermé
 Some files are still in use: {}	Certains fichiers sont encore utilisés : {}
+Song title on the closed island	Titre du morceau sur l'île fermée
 Sound	Son
+Sound on the dock	Son sur le dock
 Sound output	Sortie audio
 Space	Espace
 Space between an island dock and the screen edge	Espace entre un dock îlot et le bord de l'écran
 Speakers	Haut-parleurs
+Speech recognition couldn't start.	La reconnaissance vocale n'a pas pu démarrer.
 Start	Démarrer
+Start at the top and add below, or centred along the side	Commencer en haut et ajouter en dessous, ou centrer le long du côté
+Start button	Bouton Démarrer
+Start on the dock	Démarrer sur le dock
 Start settings	Paramètres de Démarrer
 Start with Windows	Lancer avec Windows
+Starting…	Démarrage…
 Startup apps	Applications de démarrage
 Startup, updates and where the island shows	Démarrage, mises à jour et emplacement de l'îlot
 Sticky keys	Touches rémanentes
@@ -491,18 +593,30 @@ That kind of file can't be converted	Ce type de fichier ne peut pas être conver
 That link gives a web page, not a calendar: copy the secret (iCal) address.	Ce lien mène à une page web, pas à un calendrier : copiez l'adresse secrète (iCal).
 That picture couldn't be written	Impossible d'écrire cette image
 That time is over	Cette heure est passée
+The AI tab is full: hide one to add another.	L’onglet IA est plein. Masquez un assistant pour en ajouter un autre.
+The Windows logo in your accent colour, or in Windows' blue	Le logo Windows dans votre couleur d'accentuation ou en bleu Windows
+The clipboard has no link or program path.	Le presse-papiers ne contient ni lien ni chemin de programme.
+The closed island stays a thin line; hover it to see the music	L'îlot fermé reste une ligne fine ; survolez-le pour voir la musique
 The dock sits in the middle of this edge	Le dock se place au milieu de ce bord
 The last ones show here	Vos captures récentes s’affichent ici
 The link didn't answer: check the internet connection, or copy it again.	Le lien ne répond pas : vérifiez la connexion Internet ou copiez-le à nouveau.
 The notch already shows the time when nothing is playing	L'encoche affiche déjà l'heure quand rien n'est en lecture
+The one playing	Lecteur actif
 The picture service didn't answer	Le service d'images ne répond pas
+The provider couldn't answer that request. Check the model name.	The provider couldn't answer that request. Check the model name.
+The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider couldn't be removed.	Le fournisseur n'a pas pu être supprimé.
 The provider couldn't be saved.	Le fournisseur n'a pas pu être enregistré.
+The provider had a problem. Try again later.	The provider had a problem. Try again later.
+The provider is busy right now. Try again in a moment.	The provider is busy right now. Try again in a moment.
+The provider refused the key. Check it in Settings.	The provider refused the key. Check it in Settings.
+The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 The shelf is full	L'étagère est pleine
 The update couldn't be put in place. Nothing has changed.	Impossible d'installer la mise à jour. Rien n'a changé.
 The update is being fetched again	La mise à jour est à nouveau téléchargée
 The weather service didn't answer	Le service météo ne répond pas
 The window couldn't be opened.	Impossible d'ouvrir la fenêtre.
+Their copies stay out of the history	Le contenu copié depuis ces applications ne figure pas dans l’historique.
 Theme	Thème
 Theme, shape and size of the island	Thème, forme et taille de l'îlot
 Themes	Thèmes
@@ -516,6 +630,9 @@ There is nothing to remove.	Il n'y a rien à supprimer.
 These never pop up	Les notifications de ces applications ne surgissent pas dans l’îlot
 Thin line	Ligne fine
 Thin line thickness	Épaisseur de la ligne fine
+Thin line while music plays	Ligne fine pendant la musique
+Thinking...	Thinking...
+This application is not currently running.	Cette application n'est pas en cours d'exécution.
 This file can't be made into that format	Ce fichier ne peut pas être converti dans ce format
 This file can't be read: {}	Ce fichier est illisible : {}
 This file couldn't be converted	Impossible de convertir ce fichier
@@ -531,22 +648,27 @@ To {}  ·  {}%	Vers {}  ·  {} %
 Today	Aujourd'hui
 Today {} to {}	Aujourd'hui de {} à {}
 Today's	Du jour
+Todo	Tâches
 Tomorrow	Demain
 Tools	Outils
 Top	Haut
 Touchpad	Pavé tactile
 Town or city	Ville ou commune
+Tray icons	Icônes de notification
 Troubleshoot	Résolution des problèmes
 Try again	Réessayer
 Try another word, or another tab	Essayez un autre mot ou un autre onglet
 Turn auto-hide off	Désactiver le masquage auto
 Turn auto-hide on	Activer le masquage auto
+Turn off an app's banners in Windows to see it only here	Désactivez les bannières de l’application dans Windows pour voir ses alertes uniquement dans l’îlot
+Turn on Speech in Windows Settings, Privacy and security.	Activez la parole dans Paramètres Windows, Confidentialité et sécurité.
 Turn on location for desktop apps to see networks	Activez la localisation pour les applications de bureau afin de voir les réseaux
 Turn on the color filter shortcut in Settings once	Activez une fois le raccourci des filtres de couleur dans Paramètres
+Type a message…	Type a message…
 Type your town to see it here	Saisissez votre ville pour l'afficher ici
 Typing	Saisie
-Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	Sous « Publier un calendrier », choisissez un calendrier et « Peut afficher tous les détails », puis Publier.
 Under the record: the apps' icons, without their names	Sous le disque : les icônes des applis, sans leurs noms
+Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	Sous « Publier un calendrier », choisissez un calendrier et « Peut afficher tous les détails », puis Publier.
 Unknown title	Titre inconnu
 Unpin from taskbar	Détacher de la barre des tâches
 Unread badges	Badges non lus
@@ -564,24 +686,38 @@ VPN	VPN
 Version {}	Version {}
 Violet	Violet
 Voice access	Accès vocal
+Voice commands	Commandes vocales
+Voice is on	Voix activée
+Voice key	Touche vocale
 Volume	Volume
 Volume mixer	Mélangeur de volume
+Volume per app	Volume par application
+Volume with the wheel	Volume à la molette
+Volume, Wi-Fi and more in one click	Volume, Wi-Fi et plus en un clic
 Wait for this one first	Attendez d'abord la fin de celui-ci
+Wake word detected	Mot d'activation détecté
 Wallpaper	Fond d'écran
 Wallpapers	Fonds d'écran
 Weather	Météo
+Website	Site web
 What drops down from the island	Ce qui descend de l'îlot
 What the closed island shows	Ce qu'affiche l'îlot fermé
 What you copy, kept for later	Ce que vous copiez, gardé pour plus tard
 Whatever you start shows up here	Tout ce que vous lancez apparaît ici
+When a network connects or disconnects	Quand un réseau se connecte ou se déconnecte
 When nothing is playing	Quand rien n'est en lecture
+When several apps have music, the island shows this one	Si plusieurs applications diffusent de la musique, l’îlot affiche le lecteur choisi
 Where Holmbar goes	Dossier d'installation de Holmbar
 Where things are kept, and the version	Emplacement des données et version
+Which assistants the AI tab shows	Les assistants que montre l'onglet IA
 Which monitor shows the island	Écran qui affiche l'îlot
+Which one? {}	Lequel ? {}
 Which tabs the open island has, and their keys	Onglets de l'îlot ouvert et leurs raccourcis
 While something plays	Pendant la lecture
 Wi-Fi	Wi-Fi
 Wi-Fi is off	Wi-Fi désactivé
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi ou câble. Cliquez pour voir le débit du réseau
+Wider while music plays, with the title and artist beside the cover	Plus large pendant la musique, avec le titre et l'artiste à côté de la pochette
 Widgets	Widgets
 Windows	Windows
 Windows Security	Sécurité Windows
@@ -590,6 +726,7 @@ Windows accent colour	Couleur d'accentuation de Windows
 Windows asks for your permission once	Windows vous demande l'autorisation une seule fois
 Windows asks once; Holmbar then restarts	Windows demande une fois ; Holmbar redémarre ensuite
 Windows behind don't show through; music colours still do	Les fenêtres derrière ne transparaissent pas ; les couleurs de la musique, si
+Windows blue	Bleu Windows
 Windows can't read that picture	Windows ne peut pas lire cette image
 Windows couldn't join {}	Windows n'a pas pu se connecter à {}
 Windows couldn't list Wi-Fi networks	Windows n'a pas pu lister les réseaux Wi-Fi
@@ -599,6 +736,7 @@ Windows didn't change the mobile hotspot	Windows n'a pas modifié le point d'acc
 Windows didn't take the certificate	Windows n'a pas accepté le certificat
 Windows didn't take the picture	Windows n'a pas accepté l'image
 Windows didn't turn {} on	Windows n'a pas activé {}
+Windows go under the dock	Les fenêtres passent sous le dock
 Windows has no support for this file's format	Windows ne prend pas en charge le format de ce fichier
 Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.	Windows n'a pas trouvé vos appareils Bluetooth. Si sa propre page Bluetooth continue aussi de chercher, Windows peut rechercher le problème.
 Windows kept {} on	Windows a laissé {} activé
@@ -608,8 +746,12 @@ Windows refused the change ({})	Windows a refusé la modification ({})
 Windows' folder wasn't found	Le dossier de Windows est introuvable
 Windows' picture support is missing	La prise en charge des images de Windows est absente
 Windows' search isn't running, so files are left out	La recherche Windows ne fonctionne pas : les fichiers sont exclus
+Wired	Câble
+With Auto-hide off: maximised windows fill the screen	Masquage auto désactivé : les fenêtres agrandies occupent tout l'écran
 With Auto-hide on	Avec le masquage auto
 With more than one screen	Avec plusieurs écrans
+Without it, right-click the island for Settings and Quit	Sans elle, clic droit sur l'île pour Paramètres et Quitter
+Without it, the strip lights up only under the pointer	Sans elle, la bande ne s'allume que sous le pointeur
 Working on it…	En cours…
 Write something down…	Notez quelque chose…
 W{}	S{}
@@ -620,17 +762,20 @@ Your info	Vos informations
 Your {} minute timer	Votre minuteur de {} minutes
 Yours	Le vôtre
 admin	admin
+heard nothing	rien entendu
 min	min
 not on this PC yet	pas encore sur ce PC
 now	à l'instant
 permission wasn't given	autorisation refusée
 there is no app to update	aucune application à mettre à jour
 under 1 min	moins d'1 min
+{} (HRESULT {})	{} (HRESULT {})
 {} PDFs	{} PDF
 {} a day	{} par jour
 {} bytes	{} octets
 {} days ago	il y a {} jours
 {} documents	{} documents
+{} done	{} terminées
 {} events	{} événements
 {} files saved	{} fichiers enregistrés
 {} free	{} libres
@@ -653,145 +798,3 @@ under 1 min	moins d'1 min
 {}d	{} j
 {}h	{} h
 {}m	{} min
-Open network	Réseau ouvert
-Clear sky	Ciel dégagé
-Thin line while music plays	Ligne fine pendant la musique
-The closed island stays a thin line; hover it to see the music	L'îlot fermé reste une ligne fine ; survolez-le pour voir la musique
-Song title on the closed island	Titre du morceau sur l'île fermée
-Wider while music plays, with the title and artist beside the cover	Plus large pendant la musique, avec le titre et l'artiste à côté de la pochette
-Windows go under the dock	Les fenêtres passent sous le dock
-With Auto-hide off: maximised windows fill the screen	Masquage auto désactivé : les fenêtres agrandies occupent tout l'écran
-Line on Show desktop	Ligne sur Afficher le Bureau
-Without it, the strip lights up only under the pointer	Sans elle, la bande ne s'allume que sous le pointeur
-Volume with the wheel	Volume à la molette
-Scroll over the dock to turn the volume	Faites défiler sur le dock pour régler le volume
-End task	Fin de tâche
-Keyboard language	Langue du clavier
-Shown when you have more than one; a click switches	Visible si le clavier a plusieurs langues. Cliquez pour changer de langue
-Start button	Bouton Démarrer
-The Windows logo in your accent colour, or in Windows' blue	Le logo Windows dans votre couleur d'accentuation ou en bleu Windows
-Windows blue	Bleu Windows
-Keep room for the island	Réserver de la place pour l'îlot
-Maximised and snapped windows stop below it	Les fenêtres agrandies et ancrées s'arrêtent en dessous
-Volume per app	Volume par application
-No app is playing sound	Aucune application ne joue de son
-Length	Longueur
-Fitted to its apps, or along the whole edge like Windows' taskbar	Ajusté à ses applications, ou sur tout le bord comme la barre des tâches de Windows
-Fit	Ajusté
-Full width	Pleine largeur
-Full over maximised windows	Pleine largeur sur les fenêtres agrandies
-Network on the dock	Réseau sur le dock
-Wi-Fi or cable; a click shows how fast it is	Wi-Fi ou câble. Cliquez pour voir le débit du réseau
-Network speed always shown	Débit réseau toujours affiché
-Down and up beside the icon, every second	Réception et envoi à côté de l'icône, chaque seconde
-Sound on the dock	Son sur le dock
-Its level; a click opens the volume, the wheel over it turns it	Affiche le volume ; un clic l'ouvre, la molette dessus le règle
-Quick settings	Paramètres rapides
-Wired	Câble
-Not connected	Non connecté
-Mono	Gris
-Quick settings button	Bouton Paramètres rapides
-Never	Jamais
-Add a reminder, e.g. Meeting 15:30	Ajouter un rappel, ex. Réunion 15:30
-Volume, Wi-Fi and more in one click	Volume, Wi-Fi et plus en un clic
-Desktop PCs only	PC de bureau uniquement
-Find an app	Trouver une app
-No app matches	Aucune app ne correspond
-Apps not kept	Applications exclues
-Their copies stay out of the history	Le contenu copié depuis ces applications ne figure pas dans l’historique.
-None. Use the button on a clipboard item to skip its app.	Aucune. Pour exclure une application, utilisez le bouton de l’un de ses éléments dans le presse-papiers.
-Ready to paste; each one is saved in your Screenshots folder too	Prêtes à coller ; chacune est aussi enregistrée dans votre dossier Captures d'écran
-Without it, right-click the island for Settings and Quit	Sans elle, clic droit sur l'île pour Paramètres et Quitter
-AI apps on this PC, a website, or any program	Apps d'IA sur ce PC, un site web ou n'importe quel programme
-Add a task, e.g. Pay rent friday	Ajouter une tâche, ex. Payer le loyer 18:00
-Add your own	Ajouter les vôtres
-Apps show up here once they play something.	Les apps apparaissent ici dès qu'elles lisent quelque chose.
-Assistants	Assistants
-Automatic	Automatique
-Click one to show or hide it in the AI tab	Cliquez sur un assistant pour l’afficher ou le masquer dans l’onglet IA
-Click to add	Cliquer pour ajouter
-It is in the AI tab already.	Cet assistant figure déjà dans l’onglet IA.
-Looking for apps on this PC…	Recherche des apps sur ce PC…
-No AI apps found on this PC.	Aucune app d'IA trouvée sur ce PC.
-Nothing to do	Rien à faire
-Or copy a website's link or a program's path, then press Paste link.	Ou copiez le lien d'un site web ou le chemin d'un programme, puis appuyez sur Coller le lien.
-Player to follow	Lecteur préféré
-The AI tab is full: hide one to add another.	L’onglet IA est plein. Masquez un assistant pour en ajouter un autre.
-The clipboard has no link or program path.	Le presse-papiers ne contient ni lien ni chemin de programme.
-The one playing	Lecteur actif
-Website	Site web
-When several apps have music, the island shows this one	Si plusieurs applications diffusent de la musique, l’îlot affiche le lecteur choisi
-Which assistants the AI tab shows	Les assistants que montre l'onglet IA
-Pop up when Windows' banners are off	Afficher les alertes même sans bannière Windows
-Turn off an app's banners in Windows to see it only here	Désactivez les bannières de l’application dans Windows pour voir ses alertes uniquement dans l’îlot
-Start on the dock	Démarrer sur le dock
-Off: the Windows key still opens Start	Désactivé : la touche Windows ouvre toujours Démarrer
-Todo	Tâches
-{} done	{} terminées
-Clock while music plays	Horloge pendant la musique
-On the closed island, between the cover and the bars	Sur l'île fermée, entre la pochette et les barres
-Disconnected	Déconnecté
-When a network connects or disconnects	Quand un réseau se connecte ou se déconnecte
-Bluetooth devices disconnecting	Appareils Bluetooth qui se déconnectent
-Frequent	Fréquents
-Pinned	Épinglés
-Tray icons	Icônes de notification
-Hidden	Masqué
-Centred	Centré
-From the top	En haut
-Icons on a side dock	Icônes sur un dock latéral
-Start at the top and add below, or centred along the side	Commencer en haut et ajouter en dessous, ou centrer le long du côté
-Player doesn't report progress	Le lecteur ne transmet pas la progression
-Always show clock in fullscreen	Toujours afficher l'horloge en plein écran
-Keeps the clock pill visible even when a fullscreen app is open	Garde la pilule d'horloge visible même en plein écran
-Chat	Chat
-Back	Back
-New chat	New chat
-Model	Model
-Type a message…	Type a message…
-Thinking...	Thinking...
-No API key is saved yet.	No API key is saved yet.
-Open Settings	Open Settings
-Pick a model first.	Pick a model first.
-Add an API key in Settings.	Add an API key in Settings.
-The provider refused the key. Check it in Settings.	The provider refused the key. Check it in Settings.
-The provider is busy right now. Try again in a moment.	The provider is busy right now. Try again in a moment.
-The provider had a problem. Try again later.	The provider had a problem. Try again later.
-The provider couldn't answer that request. Check the model name.	The provider couldn't answer that request. Check the model name.
-The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
-The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
-Add a web address for the custom provider.	Add a web address for the custom provider.
-Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	Autorisez les applications bureau à utiliser le microphone dans Paramètres Windows, Confidentialité et sécurité, Microphone.
-Closing {}	Fermeture de {}
-Ctrl+Alt+H	Ctrl+Alt+H
-Ctrl+Alt+Space	Ctrl+Alt+Espace
-I didn't catch that	Je n'ai pas compris
-Install a Windows speech language.	Installez une langue vocale Windows.
-Listening…	J'écoute…
-No microphone found.	Aucun microphone trouvé.
-Opening {}	Ouverture de {}
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	Dites « Holmbar » puis « ouvre <app> » ; la parole est vérifiée sur ce PC uniquement
-Skips the wake word and listens for one command	Ignore le mot d'activation et écoute une commande
-Turn on Speech in Windows Settings, Privacy and security.	Activez la parole dans Paramètres Windows, Confidentialité et sécurité.
-Voice control	Contrôle vocal
-Voice key	Touche vocale
-Which one? {}	Lequel ? {}
-Voice is on	Voix activée
-Hotkey pressed	Touche pressée
-heard nothing	rien entendu
-Heard: {} ({})	Entendu : {} ({})
-High	Élevé
-Medium	Moyen
-Low	Bas
-Rejected	Rejeté
-{} (HRESULT {})	{} (HRESULT {})
-Speech recognition couldn't start.	La reconnaissance vocale n'a pas pu démarrer.
-Allow Holmbar to use the microphone in Windows Settings.	Autorisez Holmbar à utiliser le microphone dans les paramètres Windows.
-Allow apps to use the microphone in Windows Settings.	Autorisez les applications à utiliser le microphone dans les paramètres Windows.
-Click to open Settings	Cliquez pour ouvrir les paramètres
-
-Application not found. Please check the application name or install it first.	Application introuvable. Vérifiez le nom de l'application ou installez-la d'abord.
-Processing command	Traitement de la commande
-Recovering microphone…	Récupération du microphone…
-This application is not currently running.	Cette application n'est pas en cours d'exécution.
-Wake word detected	Mot d'activation détecté

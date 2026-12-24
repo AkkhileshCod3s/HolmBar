@@ -880,8 +880,9 @@ pub enum WakeConfidence {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct VoiceCfg {
-    /// "Holmbar, open <app>" and the voice key. Off by default: it uses the
-    /// microphone while on, and nothing is saved or sent anywhere.
+    /// "Holmbar, open <app>" and the voice key. On by default when the bundled
+    /// voice files sit beside the exe (`voice\asr`, `voice\kws` and both DLLs),
+    /// off otherwise. An explicit value in `config.toml` always wins.
     pub enabled: bool,
     /// Starts listening straight away, without the wake word.
     pub hotkey: Hotkey,
@@ -904,7 +905,7 @@ pub struct VoiceCfg {
 impl Default for VoiceCfg {
     fn default() -> Self {
         Self {
-            enabled: false,
+            enabled: crate::voice::sherpa::bundled_files_present(),
             hotkey: Hotkey::parse("ctrl+alt+h").unwrap_or_default(),
             debug: false,
             wake_confidence: WakeConfidence::Medium,
@@ -1386,5 +1387,14 @@ dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
         assert_eq!(on.wake_confidence, WakeConfidence::Low);
         // An unknown confidence must not throw away the whole config.
         assert!(parse("[voice]\nwake_confidence = \"nonsense\"").is_err());
+    }
+
+    #[test]
+    fn voice_enabled_defaults_to_bundled_files_and_respects_explicit_value() {
+        let expected_default = crate::voice::sherpa::bundled_files_present();
+        assert_eq!(parse("").unwrap().voice.enabled, expected_default);
+        assert_eq!(parse("[voice]\nhotkey = \"off\"").unwrap().voice.enabled, expected_default);
+        assert!(parse("[voice]\nenabled = true").unwrap().voice.enabled);
+        assert!(!parse("[voice]\nenabled = false").unwrap().voice.enabled);
     }
 }

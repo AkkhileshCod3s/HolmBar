@@ -6,6 +6,7 @@
 # Lines starting with # are comments. Text with no line here shows in English.
 # Don't translate Holmbar, Windows, or names of other products.
 # Terms follow Windows 11 in Hebrew. The island is "האי", the dock is "תחנת העגינה".
+
 +{} background	+{} ברקע
 +{} more	+{} נוספים
 0 min	0 דק'
@@ -27,19 +28,26 @@ Add a name for the custom provider.	יש להוסיף שם לספק המותאם
 Add a reminder, e.g. Meeting 15:30	הוסף תזכורת, לדוגמה פגישה 15:30
 Add a task, e.g. Pay rent friday	הוסף משימה, לדוגמה Pay rent friday
 Add a time, like 6pm or tomorrow	הוסף שעה, כמו 6pm או tomorrow
+Add a web address for the custom provider.	Add a web address for the custom provider.
+Add an API key in Settings.	Add an API key in Settings.
 Add an API key.	יש להוסיף מפתח API.
 Add your own	הוסף משלך
 Airplane mode	מצב טיסה
 All	הכול
 All apps	כל היישומים
 All day	כל היום
+Allow Holmbar to use the microphone in Windows Settings.	אפשר ל-Holmbar להשתמש במיקרופון בהגדרות Windows.
+Allow apps to use the microphone in Windows Settings.	אפשר לאפליקציות להשתמש במיקרופון בהגדרות Windows.
+Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	אפשרו לאפליקציות שולחן עבודה להשתמש במיקרופון בהגדרות Windows, פרטיות ואבטחה, מיקרופון.
 Allow it in Windows Settings › Privacy & security › Notifications	אפשר זאת בהגדרות Windows › פרטיות ואבטחה › הודעות
 Alt+Space	Alt+רווח
 Always	תמיד
+Always show clock in fullscreen	הצג שעון תמיד במסך מלא
 Animation speed	מהירות הנפשה
 Anime	אנימה
 App	יישום
 Appearance	מראה
+Application not found. Please check the application name or install it first.	היישום לא נמצא. אנא בדוק את שם היישום או התקן אותו תחילה.
 Apps listed in the Task Manager tab	היישומים שמוצגים בכרטיסיית מנהל המשימות
 Apps not kept	יישומים שלא נשמרים
 Apps on each screen	יישומים בכל מסך
@@ -50,6 +58,7 @@ Assistants	עוזרים
 Auto	אוטומטי
 Auto-hide	הסתרה אוטומטית
 Automatic	אוטומטי
+Back	Back
 Background	רקע
 Base URL	כתובת בסיס
 Battery opens	לחיצה על הסוללה פותחת
@@ -73,8 +82,10 @@ Can't be read	לא ניתן לקרוא
 Cancel	ביטול
 Caps Lock	Caps Lock
 Cast	העברה
+Centred	ממורכז
 Change	שנה
 Changing…	משנה…
+Chat	Chat
 Check for updates	בדוק אם יש עדכונים
 Checking the link…	בודק את הקישור…
 Choose files	בחר קבצים
@@ -87,6 +98,7 @@ Clear unpinned?	לנקות את מה שלא הוצמד?
 Clear?	לנקות?
 Click one to show or hide it in the AI tab	לחץ על אחד כדי להציג או להסתיר אותו בכרטיסיית הבינה המלאכותית
 Click to add	לחץ כדי להוסיף
+Click to open Settings	לחץ לפתיחת ההגדרות
 Clicking an item also pastes it where you were typing	לחיצה על פריט גם מדביקה אותו במקום שבו הקלדת
 Clipboard	לוח העתקה
 Clipboard history	היסטוריית לוח ההעתקה
@@ -94,6 +106,7 @@ Clipboard history, screenshots and wallpapers	היסטוריית לוח ההעת
 Clipboard settings	הגדרות לוח ההעתקה
 Clock	שעון
 Clock on the dock	שעון בתחנת העגינה
+Clock size	גודל השעון
 Clock while music plays	שעון בזמן נגינת מוזיקה
 Close	סגור
 Close after leaving	סגירה אחרי יציאה
@@ -101,8 +114,8 @@ Close all windows	סגור את כל החלונות
 Close window	סגור חלון
 Closed corners	פינות במצב סגור
 Closed height	גובה במצב סגור
-Clock size	גודל השעון
 Closed width	רוחב במצב סגור
+Closing {}	סוגר את {}
 Closing…	סוגר…
 Cloudy	מעונן
 Color filters	מסנני צבע
@@ -126,6 +139,8 @@ Couldn't keep a copy of your own wallpaper, so nothing was changed	לא ניתן
 Couldn't save the picture	לא ניתן היה לשמור את התמונה
 Couldn't save the picture: {}	לא ניתן היה לשמור את התמונה: {}
 Counts an app's new notifications on its icon	סופר את ההודעות החדשות של יישום על הסמל שלו
+Ctrl+Alt+H	Ctrl+Alt+H
+Ctrl+Alt+Space	Ctrl+Alt+רווח
 Ctrl+Print Screen	Ctrl+Print Screen
 Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+רווח
@@ -183,6 +198,7 @@ Found 1 event in {} ✓	נמצא אירוע אחד ב-{} ✓
 Found {} events in {} ✓	נמצאו {} אירועים ב-{} ✓
 Frequent	תכופים
 From the section you switch "Daily" on for in the Wallpapers tab	מהקטגוריה שבה הפעלת "יומי" בכרטיסיית תמונות הרקע
+From the top	מלמעלה
 Full over maximised windows	מלא מעל חלונות מוגדלים
 Full width	רוחב מלא
 GPU	GPU
@@ -201,6 +217,7 @@ Graphite	גרפיט
 Hang from the edge like the notch, or float above it	תלויה מהקצה כמו האי, או צפה מעליו
 Hanging	תלוי
 Hanging joins the top edge like a laptop notch	תלוי מתחבר לקצה העליון כמו מגרעת במסך של מחשב נייד
+Heard: {} ({})	נשמע: {} ({})
 Heavy rain	גשם כבד
 Hidden	מוסתר
 Hidden (password). Click to copy it again.	מוסתר (סיסמה). לחץ כדי להעתיק שוב.
@@ -208,7 +225,19 @@ Hidden on screen and encrypted for your Windows account	מוסתרים במסך 
 Hide in fullscreen	הסתר במסך מלא
 Hide the dock	הסתר את תחנת העגינה
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	מסתיר את שורת המשימות של Windows. לחיצה ימנית על תחנת העגינה מציגה אותה.
+High	גבוה
 Hold it down and drag	החזק לחוץ וגרור
+Holmbar Settings	הגדרות Holmbar
+Holmbar Setup	התקנת Holmbar
+Holmbar is removed	Holmbar הוסר
+Holmbar is running	Holmbar פועל
+Holmbar is still in use: {}	Holmbar עדיין בשימוש: {}
+Holmbar is still running and couldn't be closed: {}	Holmbar עדיין פועל ולא ניתן היה לסגור אותו: {}
+Holmbar isn't in that folder any more	Holmbar כבר לא נמצא בתיקייה זו
+Holmbar needs Windows 11.	Holmbar דורש Windows 11.
+Holmbar's controls on the island, or Windows' quick settings	הפקדים של Holmbar באי, או ההגדרות המהירות של Windows
+Holmbar's own dock	תחנת העגינה של Holmbar
+Hotkey pressed	מקש נלחץ
 How fast the dock moves	באיזו מהירות תחנת העגינה זזה
 How large the app icons are	גודל סמלי היישומים
 How long the pointer rests before it opens	כמה זמן המצביע צריך להישאר לפני שהאי נפתח
@@ -216,13 +245,16 @@ How long volume, caps lock… popups stay	כמה זמן נשארים חלונו�
 How quickly the island opens and closes	באיזו מהירות האי נפתח ונסגר
 How thick the dock is	עובי תחנת העגינה
 How thick the line is over maximised windows	עובי הקו מעל חלונות מוגדלים
+I didn't catch that	לא קלטתי את זה
 Icon size	גודל סמלים
 Icon zoom	הגדלת סמלים
 Icons grow under the pointer	סמלים גדלים מתחת למצביע
+Icons on a side dock	סמלים בדוק צדדי
 Images	תמונות
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	בסייר הקבצים ובשולחן העבודה; מקשי החצים עוברים הלאה, רווח או Esc סוגרים
 In {} days	בעוד {} ימים
 Install	התקן
+Install a Windows speech language.	התקינו שפת דיבור של Windows.
 Install and restart	התקן והפעל מחדש
 Install update	התקן עדכון
 Installed apps	יישומים מותקנים
@@ -248,6 +280,7 @@ Keep password copies	שמור העתקות של סיסמאות
 Keep pill	השאר גלולה
 Keep room for the island	שמור מקום לאי
 Keep what you copy	שמור את מה שאתה מעתיק
+Keeps the clock pill visible even when a fullscreen app is open	שומר את גלולת השעון גלויה גם כשיישום במסך מלא פתוח
 Kept in the Tools tab	נשמר בכרטיסיית הכלים
 Keyboard language	שפת המקלדת
 Keys are sealed for this Windows account	המפתחות אטומים לחשבון Windows זה
@@ -263,6 +296,8 @@ LibreOffice took too long	LibreOffice לקח יותר מדי זמן
 Light	בהיר
 Line on Show desktop	קו ב"הצג את שולחן העבודה"
 Links	קישורים
+Listening for wake word	ממתין למילת ההפעלה
+Listening…	מקשיב…
 Live captions	כתוביות חיות
 Loading controls…	טוען פקדים…
 Location	מיקום
@@ -272,6 +307,7 @@ Looking for apps on this PC…	מחפש יישומים במחשב זה…
 Looking outside…	בודק מה קורה בחוץ…
 Looking…	מחפש…
 Looking… Windows may ask for your location first	מחפש… ייתכן ש-Windows יבקש קודם את המיקום שלך
+Low	נמוך
 Lower shows more of what is behind the island and the dock	ערך נמוך יותר מראה יותר ממה שמאחורי האי ותחנת העגינה
 Lyrics and colours while something plays	מילים וצבעים בזמן שמשהו מתנגן
 Magnifier	זכוכית מגדלת
@@ -280,6 +316,7 @@ Make it…	המר ל…
 Make them… (one PDF for all)	המר ל… (PDF אחד לכולם)
 Maximised and snapped windows stop below it	חלונות מוגדלים ומוצמדים נעצרים מתחתיו
 Measuring…	מודד…
+Medium	בינוני
 Memory	זיכרון
 Microphone	מיקרופון
 Microphone in use	המיקרופון בשימוש
@@ -290,6 +327,7 @@ Minimal	מינימליסטי
 Mirror Windows notifications in the island	שיקוף הודעות Windows באי
 Mobile hotspot	נקודה חמה לנייד
 Mobile hotspot isn't available on this connection	נקודה חמה לנייד אינה זמינה בחיבור זה
+Model	Model
 Model name	שם המודל
 Mono	מונוכרום
 Mono audio	שמע מונו
@@ -317,6 +355,7 @@ Network and internet	רשת ואינטרנט
 Network on the dock	רשת בתחנת העגינה
 Network speed always shown	מהירות הרשת מוצגת תמיד
 Never	אף פעם
+New chat	New chat
 New note	פתק חדש
 New notifications drop down from the island	הודעות חדשות יורדות מהאי
 New notifications from your apps show up here	הודעות חדשות מהיישומים שלך יופיעו כאן
@@ -326,11 +365,13 @@ Next: {}	הבא: {}
 Night light	אור לילה
 Night light can't be changed on this Windows build	לא ניתן לשנות את אור הלילה בגרסת Windows זו
 No AI apps found on this PC.	לא נמצאו יישומי בינה מלאכותית במחשב זה.
+No API key is saved yet.	No API key is saved yet.
 No Wi-Fi adapter	אין מתאם Wi-Fi
 No app is playing sound	אף יישום לא משמיע קול
 No app matches	אין יישום מתאים
 No lyrics for this track	אין מילים לשיר הזה
 No matches	אין תוצאות
+No microphone found.	לא נמצא מיקרופון.
 No more fit	אין מקום ליותר
 No networks found	לא נמצאו רשתות
 No output device	אין התקן פלט
@@ -390,8 +431,9 @@ Only that screen's	רק של אותו מסך
 Opacity	אטימות
 Open	פתח
 Open Google Calendar's settings with the button below.	פתח את ההגדרות של Google Calendar באמצעות הלחצן שלמטה.
-Open Outlook's shared calendar settings with the button below.	פתח את הגדרות לוחות השנה המשותפים של Outlook באמצעות הלחצן שלמטה.
 Open Holmbar when you sign in	פתח את Holmbar בעת הכניסה
+Open Outlook's shared calendar settings with the button below.	פתח את הגדרות לוחות השנה המשותפים של Outlook באמצעות הלחצן שלמטה.
+Open Settings	Open Settings
 Open Todoist's integration settings with the button below.	פתח את הגדרות השילוב של Todoist באמצעות הלחצן שלמטה.
 Open after hovering	פתיחה אחרי ריחוף
 Open config file	פתח את קובץ התצורה
@@ -401,6 +443,7 @@ Open height	גובה במצב פתוח
 Open network	רשת פתוחה
 Open width	רוחב במצב פתוח
 Open {}	פתח את {}
+Opening {}	פותח את {}
 Opens Windows' search	פותח את החיפוש של Windows
 Opens the Search tab from any app	פותח את כרטיסיית החיפוש מכל יישום
 Or copy a website's link or a program's path, then press Paste link.	או העתק קישור לאתר או נתיב של תוכנה, ולאחר מכן לחץ על "הדבק קישור".
@@ -414,20 +457,12 @@ Pause notch	השהה את האי
 Paused	מושהה
 Permission wasn't given	ההרשאה לא ניתנה
 Photos	תמונות
+Pick a model first.	Pick a model first.
 Pick an area or a window, from any app	בחר אזור או חלון, מכל יישום
 Pin to taskbar	הצמד לשורת המשימות
 Pinned	מוצמד
 Pinned items are always kept	פריטים מוצמדים נשמרים תמיד
-Holmbar Settings	הגדרות Holmbar
-Holmbar Setup	התקנת Holmbar
-Holmbar is removed	Holmbar הוסר
-Holmbar is running	Holmbar פועל
-Holmbar is still in use: {}	Holmbar עדיין בשימוש: {}
-Holmbar is still running and couldn't be closed: {}	Holmbar עדיין פועל ולא ניתן היה לסגור אותו: {}
-Holmbar isn't in that folder any more	Holmbar כבר לא נמצא בתיקייה זו
-Holmbar needs Windows 11.	Holmbar דורש Windows 11.
-Holmbar's controls on the island, or Windows' quick settings	הפקדים של Holmbar באי, או ההגדרות המהירות של Windows
-Holmbar's own dock	תחנת העגינה של Holmbar
+Player doesn't report progress	הנגן אינו מדווח על התקדמות
 Player to follow	נגן למעקב
 Pop up when Windows' banners are off	הצג גם כשהבאנרים של Windows כבויים
 Popup time	משך החלון הקופץ
@@ -437,6 +472,7 @@ Press Enter to save	הקש Enter כדי לשמור
 Preview files with Space	תצוגה מקדימה של קבצים עם רווח
 Printers and scanners	מדפסות וסורקים
 Privacy and security	פרטיות ואבטחה
+Processing command	מעבד פקודה
 Project	הקרנה
 Project page	דף הפרויקט
 Providers	ספקים
@@ -450,7 +486,9 @@ RAM	RAM
 Rain	גשם
 Ready to paste; each one is saved in your Screenshots folder too	מוכן להדבקה; כל אחד נשמר גם בתיקיית צילומי המסך שלך
 Recent	אחרונים
+Recovering microphone…	משחזר מיקרופון…
 Recovery	שחזור
+Rejected	נדחה
 Reminder	תזכורת
 Remote Desktop	שולחן עבודה מרוחק
 Remove	הסר
@@ -468,6 +506,7 @@ Saved as {}	נשמר בשם {}
 Saved just now	נשמר כרגע
 Saved {} ago	נשמר לפני {}
 Saved.	נשמר.
+Say "Holmbar" then "open <app>"; speech is checked on this PC only	אמרו "Holmbar" ואז "פתח <אפליקציה>"; הדיבור נבדק במחשב זה בלבד
 Say Yes when Windows asks	לחץ "כן" כש-Windows ישאל
 Screen	מסך
 Screen time	זמן מסך
@@ -483,6 +522,7 @@ Search on the dock	חיפוש בתחנת העגינה
 Search the web for “{}”	חפש באינטרנט את "{}"
 Second screen only	מסך שני בלבד
 Secured	מאובטח
+Sending to AI…	שולח ל-AI…
 Set up	הגדר
 Setting up	מגדיר
 Settings	הגדרות
@@ -504,6 +544,7 @@ Shrink to a thin line so it never covers tabs	התכווץ לקו דק כדי ל
 Side	צד
 Sign-in options	אפשרויות כניסה
 Size	גודל
+Skips the wake word and listens for one command	דולגת מילת ההערה ומקשיבה לפקודה אחת
 Snow	שלג
 Solid when closed	אטום במצב סגור
 Some files are still in use: {}	חלק מהקבצים עדיין בשימוש: {}
@@ -514,11 +555,14 @@ Sound output	פלט קול
 Space	חלל
 Space between an island dock and the screen edge	המרווח בין תחנת עגינה צפה לקצה המסך
 Speakers	רמקולים
+Speech recognition couldn't start.	זיהוי הקול לא הצליח להתחיל.
 Start	התחל
+Start at the top and add below, or centred along the side	להתחיל מלמעלה ולהוסיף מתחת, או למרכז לאורך הצד
 Start button	לחצן התחל
 Start on the dock	התחל בתחנת העגינה
 Start settings	הגדרות התחל
 Start with Windows	הפעל עם Windows
+Starting…	מתחיל…
 Startup apps	יישומי אתחול
 Startup, updates and where the island shows	הפעלה, עדכונים והמקום שבו האי מוצג
 Sticky keys	מקשים דביקים
@@ -560,8 +604,14 @@ The link didn't answer: check the internet connection, or copy it again.	הקי�
 The notch already shows the time when nothing is playing	האי כבר מציג את השעה כששום דבר לא מתנגן
 The one playing	זה שמתנגן
 The picture service didn't answer	שירות התמונות לא הגיב
+The provider couldn't answer that request. Check the model name.	The provider couldn't answer that request. Check the model name.
+The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
 The provider couldn't be removed.	לא ניתן היה להסיר את הספק.
 The provider couldn't be saved.	לא ניתן היה לשמור את הספק.
+The provider had a problem. Try again later.	The provider had a problem. Try again later.
+The provider is busy right now. Try again in a moment.	The provider is busy right now. Try again in a moment.
+The provider refused the key. Check it in Settings.	The provider refused the key. Check it in Settings.
+The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
 The shelf is full	המדף מלא
 The update couldn't be put in place. Nothing has changed.	לא ניתן היה להתקין את העדכון. לא שונה דבר.
 The update is being fetched again	העדכון מורד שוב
@@ -582,6 +632,8 @@ These never pop up	אלה לעולם לא קופצים
 Thin line	קו דק
 Thin line thickness	עובי הקו הדק
 Thin line while music plays	קו דק בזמן נגינת מוזיקה
+Thinking...	Thinking...
+This application is not currently running.	יישום זה אינו פועל כעת.
 This file can't be made into that format	לא ניתן להמיר את הקובץ לפורמט הזה
 This file can't be read: {}	לא ניתן לקרוא את הקובץ: {}
 This file couldn't be converted	לא ניתן היה להמיר את הקובץ
@@ -610,8 +662,10 @@ Try another word, or another tab	נסה מילה אחרת, או כרטיסייה
 Turn auto-hide off	בטל הסתרה אוטומטית
 Turn auto-hide on	הפעל הסתרה אוטומטית
 Turn off an app's banners in Windows to see it only here	כבה את הבאנרים של יישום ב-Windows כדי לראות אותו כאן בלבד
+Turn on Speech in Windows Settings, Privacy and security.	הפעילו את דיבור בהגדרות Windows, פרטיות ואבטחה.
 Turn on location for desktop apps to see networks	הפעל מיקום עבור יישומי שולחן עבודה כדי לראות רשתות
 Turn on the color filter shortcut in Settings once	הפעל פעם אחת את קיצור הדרך למסנן הצבע בהגדרות
+Type a message…	Type a message…
 Type your town to see it here	הקלד את שם היישוב שלך כדי לראות אותו כאן
 Typing	הקלדה
 Under the record: the apps' icons, without their names	מתחת לתקליט: סמלי היישומים, ללא שמותיהם
@@ -633,12 +687,16 @@ VPN	VPN
 Version {}	גרסה {}
 Violet	סגול
 Voice access	גישה קולית
+Voice commands	פקודות קוליות
+Voice is on	הקול פעיל
+Voice key	מקש קולי
 Volume	עוצמת קול
 Volume mixer	מערבל עוצמת קול
 Volume per app	עוצמת קול לכל יישום
 Volume with the wheel	עוצמת קול עם הגלגלת
 Volume, Wi-Fi and more in one click	עוצמת קול, Wi-Fi ועוד בלחיצה אחת
 Wait for this one first	המתן קודם לזה
+Wake word detected	מילת ההתעוררות זוהתה
 Wallpaper	תמונת רקע
 Wallpapers	תמונות רקע
 Weather	מזג אוויר
@@ -654,6 +712,7 @@ Where Holmbar goes	לאן Holmbar יותקן
 Where things are kept, and the version	איפה הדברים נשמרים, והגרסה
 Which assistants the AI tab shows	אילו עוזרים מוצגים בכרטיסיית הבינה המלאכותית
 Which monitor shows the island	באיזה צג האי מוצג
+Which one? {}	איזה? {}
 Which tabs the open island has, and their keys	אילו כרטיסיות יש באי הפתוח, ומקשי הקיצור שלהן
 While something plays	בזמן שמשהו מתנגן
 Wi-Fi	Wi-Fi
@@ -704,12 +763,14 @@ Your info	המידע שלך
 Your {} minute timer	הטיימר שלך ל-{} דקות
 Yours	שלך
 admin	מנהל
+heard nothing	לא נשמע דבר
 min	דק'
 not on this PC yet	עדיין לא במחשב זה
 now	עכשיו
 permission wasn't given	ההרשאה לא ניתנה
 there is no app to update	אין יישום לעדכן
 under 1 min	פחות מדקה
+{} (HRESULT {})	{} (HRESULT {})
 {} PDFs	{} קובצי PDF
 {} a day	{} ביום
 {} bytes	{} בתים
@@ -738,61 +799,3 @@ under 1 min	פחות מדקה
 {}d	{} ימ'
 {}h	{} שע'
 {}m	{} דק'
-Centred	ממורכז
-From the top	מלמעלה
-Icons on a side dock	סמלים בדוק צדדי
-Start at the top and add below, or centred along the side	להתחיל מלמעלה ולהוסיף מתחת, או למרכז לאורך הצד
-Player doesn't report progress	הנגן אינו מדווח על התקדמות
-Always show clock in fullscreen	הצג שעון תמיד במסך מלא
-Keeps the clock pill visible even when a fullscreen app is open	שומר את גלולת השעון גלויה גם כשיישום במסך מלא פתוח
-Chat	Chat
-Back	Back
-New chat	New chat
-Model	Model
-Type a message…	Type a message…
-Thinking...	Thinking...
-No API key is saved yet.	No API key is saved yet.
-Open Settings	Open Settings
-Pick a model first.	Pick a model first.
-Add an API key in Settings.	Add an API key in Settings.
-The provider refused the key. Check it in Settings.	The provider refused the key. Check it in Settings.
-The provider is busy right now. Try again in a moment.	The provider is busy right now. Try again in a moment.
-The provider had a problem. Try again later.	The provider had a problem. Try again later.
-The provider couldn't answer that request. Check the model name.	The provider couldn't answer that request. Check the model name.
-The provider couldn't be reached. Check the internet connection.	The provider couldn't be reached. Check the internet connection.
-The provider sent an answer that couldn't be read.	The provider sent an answer that couldn't be read.
-Add a web address for the custom provider.	Add a web address for the custom provider.
-Allow desktop apps to use the microphone in Windows Settings, Privacy and security, Microphone.	אפשרו לאפליקציות שולחן עבודה להשתמש במיקרופון בהגדרות Windows, פרטיות ואבטחה, מיקרופון.
-Closing {}	סוגר את {}
-Ctrl+Alt+H	Ctrl+Alt+H
-Ctrl+Alt+Space	Ctrl+Alt+רווח
-I didn't catch that	לא קלטתי את זה
-Install a Windows speech language.	התקינו שפת דיבור של Windows.
-Listening…	מקשיב…
-No microphone found.	לא נמצא מיקרופון.
-Opening {}	פותח את {}
-Say "Holmbar" then "open <app>"; speech is checked on this PC only	אמרו "Holmbar" ואז "פתח <אפליקציה>"; הדיבור נבדק במחשב זה בלבד
-Skips the wake word and listens for one command	דולגת מילת ההערה ומקשיבה לפקודה אחת
-Turn on Speech in Windows Settings, Privacy and security.	הפעילו את דיבור בהגדרות Windows, פרטיות ואבטחה.
-Voice control	שליטה קולית
-Voice key	מקש קולי
-Which one? {}	איזה? {}
-Voice is on	הקול פעיל
-Hotkey pressed	מקש נלחץ
-heard nothing	לא נשמע דבר
-Heard: {} ({})	נשמע: {} ({})
-High	גבוה
-Medium	בינוני
-Low	נמוך
-Rejected	נדחה
-{} (HRESULT {})	{} (HRESULT {})
-Speech recognition couldn't start.	זיהוי הקול לא הצליח להתחיל.
-Allow Holmbar to use the microphone in Windows Settings.	אפשר ל-Holmbar להשתמש במיקרופון בהגדרות Windows.
-Allow apps to use the microphone in Windows Settings.	אפשר לאפליקציות להשתמש במיקרופון בהגדרות Windows.
-Click to open Settings	לחץ לפתיחת ההגדרות
-
-Application not found. Please check the application name or install it first.	היישום לא נמצא. אנא בדוק את שם היישום או התקן אותו תחילה.
-Processing command	מעבד פקודה
-Recovering microphone…	משחזר מיקרופון…
-This application is not currently running.	יישום זה אינו פועל כעת.
-Wake word detected	מילת ההתעוררות זוהתה

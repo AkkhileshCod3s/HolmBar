@@ -457,15 +457,29 @@ pub fn command_phrases(installed: &[String], running: &[String], cap: usize) -> 
         add("open", name);
     }
     // Include common spoken aliases when the matching app is installed or running.
-    let has_match = |target: &str| {
-        running.iter().chain(installed.iter()).any(|n| normalise(n).contains(target))
+    // Running apps' aliases come first; short aliases are skipped unless they are
+    // the app's whole name.
+    let matches_any = |list: &[String], alias: &str, target: &str| {
+        let alias_norm = normalise(alias);
+        let too_short = alias_norm.chars().filter(|c| c.is_alphanumeric()).count() < 3;
+        list.iter().any(|n| {
+            let norm = normalise(n);
+            if too_short {
+                norm == alias_norm
+            } else {
+                norm.contains(target)
+            }
+        })
     };
     for &(alias, target) in APP_ALIASES {
-        if has_match(target) {
+        if matches_any(running, alias, target) {
             add("open", alias);
-            if running.iter().any(|n| normalise(n).contains(target)) {
-                add("close", alias);
-            }
+            add("close", alias);
+        }
+    }
+    for &(alias, target) in APP_ALIASES {
+        if matches_any(installed, alias, target) {
+            add("open", alias);
         }
     }
     out
@@ -609,11 +623,11 @@ mod tests {
                 "close google chrome",
                 "open notepad",
                 "open visual studio code",
+                "open chrome",
+                "close chrome",
                 "open vscode",
                 "open vs code",
                 "open code",
-                "open chrome",
-                "close chrome",
             ]
         );
     }

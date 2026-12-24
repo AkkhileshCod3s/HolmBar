@@ -648,8 +648,10 @@ impl App {
         let want = (v.debug, v.wake_confidence == crate::config::WakeConfidence::Low);
         if v.enabled && self.voice.as_ref().is_none_or(|w| !w.is_alive() || w.tuning() != (want.0, want.1, &paths)) {
             self.voice = Some(crate::voice::engine::VoiceWatch::start(self.tx.clone(), v.debug, want.1, paths));
+            crate::settings::window::refresh();
         } else if !v.enabled && self.voice.is_some() {
             self.voice = None;
+            crate::settings::window::refresh();
         }
         self.update_volume_keys();
         self.update_daily();
@@ -1666,12 +1668,22 @@ impl App {
             }
             AppEvent::Voice(n) => {
                 let k = match n {
-                    crate::voice::News::Listening => PopupKind::Voice { text: tr("Listening…").into(), hold: true, link: None },
-                    crate::voice::News::Said { text, hold } => PopupKind::Voice { text, hold, link: None },
+                    crate::voice::News::Listening => {
+                        crate::voice::set_status(crate::voice::VoiceStatus::Listening);
+                        PopupKind::Voice { text: tr("Listening…").into(), hold: true, link: None }
+                    }
+                    crate::voice::News::Said { text, hold } => {
+                        crate::voice::set_status(crate::voice::VoiceStatus::Ready);
+                        PopupKind::Voice { text, hold, link: None }
+                    }
                     // Parked on trouble: the sentence stays until the key or a
                     // new round replaces it; a click opens the settings page.
-                    crate::voice::News::Trouble(t) => PopupKind::Voice { text: t.text, hold: true, link: Some(t.settings.into()) },
+                    crate::voice::News::Trouble(t) => {
+                        crate::voice::set_status(crate::voice::VoiceStatus::Trouble(t.text.clone()));
+                        PopupKind::Voice { text: t.text, hold: true, link: Some(t.settings.into()) }
+                    }
                 };
+                crate::settings::window::refresh();
                 self.push_popup(k);
             }
             AppEvent::AudioDeviceChanged => {
