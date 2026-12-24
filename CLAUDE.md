@@ -420,7 +420,7 @@ Ctrl+Alt+H restarts wake detection. The Windows list-grammar fallback supports
 app commands only, using `state.rs`. `commands.rs` and `apps.rs` parse and
 resolve catalog entries. Close through normal window messages only.
 `ask.rs` submits post-wake question text to chat on a separate thread.
-`AppEvent::Voice` drives the notch popups. Never log requests or replies.
+`AppEvent::Voice` drives the notch popups. Keep full transcripts and chat replies out of logs. The optional voice diagnostics file accepts only filtered app-command events.
 
 ## Where it stands
 

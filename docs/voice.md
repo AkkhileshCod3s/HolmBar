@@ -18,6 +18,31 @@
    Ollama. An answer requires a working model. An unavailable provider should
    show an error within about 15 seconds. You can still use local app commands.
 
+### Matching and confirmation
+
+Use the full name shown in the Windows Start menu, for example “Hey Eva,
+open Visual Studio Code”. Try “Hey Eva, Calculator khol do” or “Hey Eva,
+Calculator band karo”. Eva checks running windows for close requests and
+also checks registered applications, Start menu shortcuts and app paths
+for open requests. Unregistered portable programs may need a Start menu
+shortcut. Some setup and system tools are excluded.
+
+When Eva proposes an action, read the app name and action first. Say
+**“Hey Eva, confirm”** within 15 seconds or **“Hey Eva, cancel”**. A new
+request replaces the old proposal. The worker looks up the target again
+and cancels if it changed. Closing multiple windows requires confirmation.
+An app can refuse a close request or show a save dialog.
+
+Turn on **Settings → Tabs → Voice diagnostics** to troubleshoot the bundled
+recognizer. Say one test request at a time. Check `data/voice-debug.log`
+beside the executable for wake verification, filtered speech, intent,
+matched name and action result. Times are milliseconds since Windows startup.
+An underscore hides unrecognized words. A missing wake line can indicate
+that the phrase was missed. Questions and replies stay out of this file.
+The file resets after about 256 KiB. Turn the switch off after testing.
+Delete the file to erase old entries. Share only relevant lines after
+checking the app names. Never send the full data directory.
+
 A complete runtime needs `sherpa-onnx-c-api.dll`, `onnxruntime.dll`, and
 `kws` and `asr` subfolders, each with `tokens.txt` and an encoder, decoder
 and joiner ONNX model. Use the matching English Zipformer models and runtime
@@ -74,6 +99,14 @@ cargo build --release
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\portable.ps1 -VoiceDir app\voice -OutFile dist\Holmbar-Eva-portable-x64.zip
 ```
 
+With the synthetic fixtures available and Calculator closed, run
+`cargo test --quiet -- --ignored desktop_voice_trace real_catalog_and_calculator --nocapture`.
+The first test uses the real installed catalog without taking actions.
+The second checks name resolution across the catalog, plays the Calculator
+fixtures through local recognition in memory, launches Windows Calculator
+and verifies the new window closes. It refuses to proceed if an existing
+Calculator window is detected.
+
 The shortcut check temporarily registers Ctrl+Alt+Shift+F17 through F19.
 The close check launches a hidden disposable form and verifies its close
 handler ran. The chat check uses a temporary loopback server with no keys.
@@ -116,26 +149,41 @@ for tuning. They cannot estimate accuracy for new speakers.
 
 ### Development replay results
 
-The same 12 synthetic clips were used for every row. A wake means Eva reached
-Listening. Command scores include missed wakes. A correct question requires
-the expected text and route. The four negative clips produced zero wakes in
-each condition. The standalone 16 seconds of fan and typing noise produced
-no wake. No incorrect app action or unexpected chat route occurred in this run.
+In a separate test I prefixed each clip with three seconds of silence,
+fed 30 ms packets and matched against the installed Windows catalog. The
+previous build matched 3 of 7 app requests. Two missed the wake and two
+were rejected after transcription. The offset detector recovered both
+missed wakes. The new local matcher gave two direct matches and five
+correct confirmation prompts. The question went to chat and none of the
+four negative clips woke Eva. The real Calculator open and close were
+verified separately. I did not authorize the other proposed actions.
 
-| Condition | Wakes | Misses | Correct app commands | Exact question |
-| --- | ---: | ---: | ---: | ---: |
-| Quiet | 8/8 | 0 | 5/7 | 1/1 |
-| Fan and typing, +10 dB speech-to-noise ratio | 6/8 | 2 | 4/7 | 0/1 |
-| Fan and typing, 0 dB | 1/8 | 7 | 0/7 | 0/1 |
-| Pause removed | 7/8 | 1 | 5/7 | 1/1 |
-| Two-second pause | 8/8 | 0 | 3/7 | 1/1 |
-| 0.1× volume | 8/8 | 0 | 5/7 | 1/1 |
-| 2× volume | 8/8 | 0 | 5/7 | 1/1 |
-| 1.15× speed | 7/8 | 1 | 4/7 | 1/1 |
-| 0.85× speed | 7/8 | 1 | 4/7 | 0/1 |
+The catalog contained 227 entries. Previously 207 normalized display names
+resolved directly to their own entry. With exact display names taking
+priority, 222 resolved directly and five required confirmation. These counts
+measure text lookup, not how often the microphone will recognize a name.
 
-The quiet run asked for repetition on the hesitant Notepad request and
-“Chrome band karo”. “Chrome khol do” succeeded in quiet and failed with
-fan and typing. Test on your actual microphone before relying on these
-phrases. The replay skips the Windows device, speaker acoustics, actual
-desktop app catalog, live chat service and notch rendering.
+The table below uses the same recordings and the three-app fixture catalog
+with 40 ms frames. A direct match needs no confirmation. A proposal means
+the correct action and app were identified for review. It does not count
+as execution. Scores include missed wakes. A correct question requires
+the expected text and route. The four negative clips produced zero wakes
+in each condition. The separate 16 seconds of fan and typing noise produced
+no wake. No wrong app selection or unexpected chat route occurred in this run.
+
+| Condition | Wakes | Misses | Direct | Proposed | Exact question |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Quiet | 8/8 | 0 | 2/7 | 4/7 | 1/1 |
+| Fan and typing, +10 dB speech-to-noise ratio | 6/8 | 2 | 2/7 | 3/7 | 0/1 |
+| Fan and typing, 0 dB | 2/8 | 6 | 0/7 | 0/7 | 0/1 |
+| Pause removed | 8/8 | 0 | 2/7 | 4/7 | 1/1 |
+| Two-second pause | 8/8 | 0 | 0/7 | 5/7 | 1/1 |
+| 0.1× volume | 8/8 | 0 | 2/7 | 4/7 | 1/1 |
+| 2× volume | 8/8 | 0 | 2/7 | 4/7 | 1/1 |
+| 1.15× speed | 8/8 | 0 | 1/7 | 4/7 | 1/1 |
+| 0.85× speed | 7/8 | 1 | 2/7 | 3/7 | 0/1 |
+
+Both speech tests use a small tuning set. Neither tests a physical
+microphone, live chat provider, spoken confirmation round or notch rendering.
+The local provider test simulates a timeout, a refused connection, a server
+error, a malformed reply and a successful answer.
