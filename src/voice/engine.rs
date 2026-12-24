@@ -450,11 +450,13 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
         if let Ok(mut mic) = MicCapture::open() {
             let mut last_packet = std::time::Instant::now();
             let mut ready = false;
+            let mut pending: Option<Proposal> = None;
             'capture: loop {
                 match drain_ctrl(crx) {
                     CtrlState::Stop => return,
                     CtrlState::AudioChanged => continue 'reopen,
                     CtrlState::Command => {
+                        pending = None;
                         answer = None;
                         listener.reset(engine);
                     }
@@ -495,11 +497,16 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
                     match listener.feed(engine, chunk) {
                         None => {}
                         Some(Input::Listening) => {
+                            trace(t.debug, "", "wake", "", "listening");
                             // A slow reply to an earlier question can't replace this session.
                             answer = None;
                             tx.send(AppEvent::Voice(crate::voice::News::Listening));
                         }
-                        Some(Input::Repeat) => say(tx, &state::said_text(&Said::Missed), true),
+                        Some(Input::Repeat) => {
+                            pending = None;
+                            trace(t.debug, &listener.last, "unclear", "", "repeat");
+                            say(tx, &state::said_text(&Said::Missed), true);
+                        }
                         Some(Input::Request(words)) => {
                             match drain_ctrl(crx) {
                                 CtrlState::None => {}
@@ -507,10 +514,41 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
                                 _ => break 'capture,
                             }
                             tx.send(AppEvent::Voice(crate::voice::News::Processing));
-                            if let Some(cmd) = commands::parse(&words) {
-                                let said = act(crx, cmd);
-                                say(tx, &state::said_text(&said), false);
+                            let prior = pending.take();
+                            if matches!(words.as_str(), "confirm" | "yes confirm" | "cancel") {
+                                if let Some(proposal) = prior
+                                    && proposal.accepts(&words)
+                                {
+                                    let current = resolve_target(&proposal.cmd);
+                                    if current.as_ref().is_some_and(|(target, _)| target == &proposal.target) {
+                                        let said = execute(crx, &proposal.target, t.debug, &words);
+                                        say(tx, &state::said_text(&said), false);
+                                        continue;
+                                    }
+                                }
+                                trace(t.debug, &words, "confirm", "", "cancelled or expired");
+                                say(tx, tr("Listening for Hey Eva"), false);
+                            } else if let Some(cmd) = catalog_request(&words) {
+                                let heard = &listener.last;
+                                let Some((target, uncertain)) = resolve_target(&cmd) else {
+                                    trace(t.debug, heard, verb(&cmd), "", "no unique match");
+                                    say(tx, &state::said_text(&Said::Missed), true);
+                                    continue;
+                                };
+                                if uncertain || commands::parse(heard).as_ref() != Some(&cmd) {
+                                    trace(t.debug, heard, verb(&cmd), target.name(), "awaiting confirmation");
+                                    say(
+                                        tx,
+                                        &format!("{} {}? Say “Hey Eva, confirm” or “Hey Eva, cancel”.", verb(&cmd), target.name()),
+                                        true,
+                                    );
+                                    pending = Some(Proposal { cmd, target, when: std::time::Instant::now() });
+                                } else {
+                                    let said = execute(crx, &target, t.debug, heard);
+                                    say(tx, &state::said_text(&said), false);
+                                }
                             } else {
+                                trace(t.debug, "", "chat", "", "question redacted");
                                 let (send, recv) = channel();
                                 answer = Some(recv);
                                 crate::net::spawn("voice ai", move || {
@@ -535,39 +573,199 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
     }
 }
 
-/// Never turn an unmatched app name into a chat question or a shell command.
-fn act(crx: &Receiver<Ctrl>, cmd: Command) -> Said {
-    let installed = if matches!(cmd, Command::Open(_)) { apps::installed() } else { Vec::new() };
+fn verb(cmd: &Command) -> &'static str {
+    match cmd {
+        Command::Open(_) => "Open",
+        Command::Close(_) => "Close",
+    }
+}
+
+// Preserve a complete registered name even when it contains question words
+// or is longer than the ordinary command grammar allows.
+fn catalog_request(words: &str) -> Option<Command> {
+    let parsed = commands::parse(words);
+    let Some((verb, name)) = words.split_once(' ') else { return parsed };
+    if matches!(&parsed,Some(Command::Open(s)|Command::Close(s)) if s==name) {
+        return parsed;
+    }
+    match verb {
+        "open" | "launch" | "start" | "run" if apps::installed().iter().any(|a| commands::normalise(&a.name) == name) => {
+            Some(Command::Open(name.into()))
+        }
+        "close" | "quit" | "exit" | "stop" if apps::running().iter().any(|a| commands::normalise(&a.name) == name) => {
+            Some(Command::Close(name.into()))
+        }
+        _ => parsed,
+    }
+}
+
+#[derive(PartialEq)]
+enum Target {
+    Launch(apps::AppEntry),
+    Focus(apps::RunningApp),
+    Close(apps::RunningApp),
+}
+impl Target {
+    fn name(&self) -> &str {
+        match self {
+            Self::Launch(a) => &a.name,
+            Self::Focus(a) | Self::Close(a) => &a.name,
+        }
+    }
+}
+struct Proposal {
+    cmd: Command,
+    target: Target,
+    when: std::time::Instant,
+}
+
+impl Proposal {
+    fn accepts(&self, words: &str) -> bool {
+        matches!(words, "confirm" | "yes confirm") && self.when.elapsed() < Duration::from_secs(15)
+    }
+}
+
+#[test]
+fn an_uncertain_target_needs_a_fresh_explicit_confirmation() {
+    let mut proposal = Proposal {
+        when: std::time::Instant::now(),
+        cmd: Command::Close("calculator".into()),
+        target: Target::Close(apps::RunningApp { name: "Calculator".into(), exe: "calc.exe".into(), windows: vec![1], hints: vec![] }),
+    };
+    assert!(proposal.accepts("confirm"));
+    for no in ["yes", "cancel", "do not confirm", "confirm chrome"] {
+        assert!(!proposal.accepts(no));
+    }
+    proposal.when -= Duration::from_secs(16);
+    assert!(!proposal.accepts("confirm"));
+}
+
+fn resolve_target(cmd: &Command) -> Option<(Target, bool)> {
+    let query = match cmd {
+        Command::Open(s) | Command::Close(s) => s,
+    };
     let running = apps::running();
-    let inst_names: Vec<_> = installed.iter().map(|a| a.name.clone()).collect();
-    let inst_hints: Vec<_> = installed.iter().map(|a| a.hints.as_slice()).collect();
-    let run_names: Vec<_> = running.iter().map(|a| a.name.clone()).collect();
-    let run_hints: Vec<_> = running.iter().map(|a| a.hints.as_slice()).collect();
-    let outcome = apps::decide_with_hints(&cmd, &inst_names, &inst_hints, &run_names, &run_hints);
+    let names: Vec<_> = running.iter().map(|a| a.name.clone()).collect();
+    let hints: Vec<_> = running.iter().map(|a| a.hints.as_slice()).collect();
+    let run = commands::select(query, &names, &hints);
+    // Never close a group by a duplicate display name or a fuzzy match
+    // without showing exactly which application will receive the request.
+    if let Command::Close(_) = cmd {
+        let (i, check) = run?;
+        return Some((Target::Close(running[i].clone()), check || running[i].windows.len() > 1));
+    }
+    if let Some((i, false)) = run {
+        return Some((Target::Focus(running[i].clone()), false));
+    }
+    let installed = apps::installed();
+    let names: Vec<_> = installed.iter().map(|a| a.name.clone()).collect();
+    let hints: Vec<_> = installed.iter().map(|a| a.hints.as_slice()).collect();
+    if let Some((i, check)) = commands::select(query, &names, &hints) {
+        return Some((Target::Launch(installed[i].clone()), check));
+    }
+    run.map(|(i, _)| (Target::Focus(running[i].clone()), true))
+}
+
+fn execute(crx: &Receiver<Ctrl>, target: &Target, debug: bool, heard: &str) -> Said {
     if drain_ctrl(crx) != CtrlState::None {
         return Said::Missed;
     }
-    match outcome {
-        apps::Outcome::Focus(name) => {
-            act_open(&name, &installed, &running);
-            Said::Opening(name)
+    let name = target.name().to_owned();
+    let (intent, result, said) = match target {
+        Target::Launch(a) if apps::launch(a) => ("Open", "shell accepted", Said::Opening(name)),
+        Target::Launch(_) => ("Open", "shell failed", Said::NotInstalled),
+        Target::Focus(a) => {
+            apps::focus(a);
+            ("Open", "focus requested", Said::Opening(name))
         }
-        apps::Outcome::Launch(name) => {
-            if installed.iter().find(|a| a.name == name).is_some_and(apps::launch) {
-                Said::Opening(name)
+        Target::Close(a) if apps::close_app(a) > 0 => ("Close", "close requested", Said::Closing(name)),
+        Target::Close(_) => ("Close", "close refused or window gone", Said::NotRunning),
+    };
+    trace(debug, heard, intent, target.name(), result);
+    said
+}
+
+// Only fixed command vocabulary and words in the selected display name may
+// appear in a diagnostic. Never write a free-form transcript, path or reply.
+fn diagnostic(heard: &str, intent: &str, name: &str, result: &str) -> String {
+    let name = if name.len() > 80
+        || name.contains(['\\', '/', ':', '@', '\n', '\r'])
+        || name.split_whitespace().any(|w| w.len() > 22 || w.starts_with("sk-"))
+    {
+        "[hidden]"
+    } else {
+        name
+    };
+    let label = commands::normalise(name);
+    let filtered = heard
+        .split_whitespace()
+        .take(14)
+        .map(|word| {
+            if label.split_whitespace().any(|w| w == word)
+                || matches!(
+                    word,
+                    "open"
+                        | "close"
+                        | "launch"
+                        | "start"
+                        | "quit"
+                        | "stop"
+                        | "exit"
+                        | "run"
+                        | "please"
+                        | "can"
+                        | "you"
+                        | "could"
+                        | "um"
+                        | "uh"
+                        | "confirm"
+                        | "cancel"
+                        | "chrome"
+                        | "groom"
+                        | "grown"
+                        | "calculator"
+                        | "notepad"
+                        | "notep"
+                        | "note"
+                        | "pad"
+                        | "khol"
+                        | "do"
+                        | "kholo"
+                        | "band"
+                        | "karo"
+                        | "kar"
+                        | "coldo"
+                        | "bangaro"
+                        | "bandgaro"
+                        | "bungaro"
+                )
+            {
+                word
             } else {
-                Said::NotInstalled
+                "_"
             }
-        }
-        apps::Outcome::Close(name) => {
-            if running.iter().find(|a| a.name == name).is_some_and(|a| apps::close_app(a) > 0) {
-                Said::Closing(name)
-            } else {
-                Said::NotRunning
-            }
-        }
-        apps::Outcome::Choose(_) | apps::Outcome::NotFound => Said::Missed,
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    format!("wake=verified heard=[{filtered}] intent={intent} matched=[{name}] result={result}")
+}
+
+fn trace(enabled: bool, heard: &str, intent: &str, name: &str, result: &str) {
+    use std::io::Write;
+    if !enabled {
+        return;
     }
+    let path = crate::config::data_dir().join("voice-debug.log");
+    let full = path.metadata().is_ok_and(|m| m.len() > 256 * 1024);
+    if let Ok(mut file) = std::fs::OpenOptions::new().write(true).create(true).append(!full).truncate(full).open(path) {
+        let _ = writeln!(file, "{} {}", now_ms(), diagnostic(heard, intent, name, result));
+    }
+}
+
+#[test]
+fn trace_does_not_persist_free_text() {
+    let line = diagnostic("open chrome private arbitrary words", "Open", "Google Chrome", "shell accepted");
+    assert!(line.contains("open chrome") && !line.contains("private") && !line.contains("arbitrary"));
 }
 
 /// How the wake phase ended.
@@ -1070,4 +1268,111 @@ fn voice_live_recognises() {
     assert_eq!(status, SpeechRecognitionResultStatus::Success, "recognition ran (say a wake word to hear it matched)");
     println!("speech recognised: status={status:?}");
     let _ = rec.Close();
+}
+
+#[test]
+#[ignore = "checks Windows catalog and opens and closes a fresh Calculator window"]
+fn real_catalog_and_calculator() {
+    unsafe {
+        CoInitializeEx(None, COINIT_MULTITHREADED).ok().unwrap();
+    }
+    let installed = apps::installed();
+    let running = apps::running();
+    let names: Vec<_> = installed.iter().map(|a| a.name.clone()).collect();
+    let hints: Vec<_> = installed.iter().map(|a| a.hints.as_slice()).collect();
+    let mut exact = 0;
+    let mut suggested = 0;
+    for (i, name) in names.iter().enumerate() {
+        if let Some((idx, check)) = commands::select(&commands::normalise(name), &names, &hints) {
+            assert_eq!(idx, i, "display name changed target");
+            if idx == i && !check {
+                exact += 1;
+            } else {
+                suggested += 1;
+            }
+        }
+    }
+    assert_eq!(exact + suggested, names.len());
+    println!("catalog normalized names={} exact={exact} alias_or_other={suggested}", names.len());
+    for phrase in ["hey eva open chrome", "hey eva open calculator", "hey eva open notepad", "hey eva chrome khol do"] {
+        let cmd = commands::parse(phrase).unwrap();
+        let outcome = apps::decide_with_hints(&cmd, &names, &hints, &[], &[]);
+        println!("{phrase} intent={cmd:?} launch_match={}", matches!(outcome, apps::Outcome::Launch(_)));
+    }
+    let is_calc = |a: &apps::RunningApp| {
+        let exe = a.exe.rsplit('\\').next().unwrap().to_lowercase();
+        matches!(exe.as_str(), "calculatorapp.exe" | "calculator.exe" | "calc.exe")
+    };
+    assert!(!running.iter().any(is_calc), "Calculator already open, skipping");
+    let app = installed.iter().find(|a| a.name.eq_ignore_ascii_case("calculator")).unwrap();
+    assert!(match &app.target {
+        apps::LaunchTarget::AppsFolder(id) => id.starts_with("Microsoft.WindowsCalculator_"),
+        apps::LaunchTarget::Builtin("calc.exe") => true,
+        _ => false,
+    });
+    // Only these two synthetic clips may reach the shell. Check both the
+    // decoded command and the selected Windows object before dispatch.
+    let bytes = std::fs::read(".tmp/speech.pcm").unwrap();
+    let mut engine = SherpaEngine::try_load(&SherpaPaths {
+        sherpa_dir: std::env::current_dir().unwrap().join("app/voice").display().to_string(),
+        ..Default::default()
+    })
+    .unwrap();
+    engine.ensure_asr().unwrap();
+    let mut from_audio = |index: usize| {
+        let mut input = vec![0.0; 48000];
+        input
+            .extend(bytes[index * 128000..(index + 1) * 128000].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0));
+        input.resize(160000, 0.0);
+        let mut listener = Listener::default();
+        listener.reset(&mut engine);
+        let mut woke = false;
+        for pcm in input.chunks_mut(480) {
+            match listener.feed(&mut engine, pcm) {
+                Some(Input::Listening) => woke = true,
+                Some(Input::Request(words)) if woke && words == listener.last => return catalog_request(&words),
+                _ => {}
+            }
+        }
+        None
+    };
+    let open = from_audio(2).unwrap();
+    let close = from_audio(4).unwrap();
+    assert_eq!(open, Command::Open("calculator".into()));
+    assert_eq!(close, Command::Close("calculator".into()));
+    let (_sender, rx) = channel();
+    let (target, check) = resolve_target(&open).unwrap();
+    assert!(!check && matches!(&target, Target::Launch(a) if a==app));
+    let action = execute(&rx, &target, false, "open calculator");
+    println!("calculator shell accepted={}", matches!(action, Said::Opening(_)));
+    let wait = || std::thread::sleep(Duration::from_millis(300));
+    let fresh = (0..25)
+        .find_map(|_| {
+            wait();
+            apps::running().into_iter().find(is_calc)
+        })
+        .expect("no new Calculator window");
+    assert_eq!(fresh.windows.len(), 1);
+    let windows = fresh.windows.clone();
+    let now = apps::running();
+    let names: Vec<_> = now.iter().map(|a| a.name.clone()).collect();
+    let hints: Vec<_> = now.iter().map(|a| a.hints.as_slice()).collect();
+
+    let outcome = apps::decide_with_hints(&close, &[], &[], &names, &hints);
+    let exact = matches!(outcome, apps::Outcome::Close(ref n) if *n == fresh.name && now.iter().filter(|a| a.name == *n).count()==1);
+    println!("close matched new window={exact}");
+    let selected = resolve_target(&close);
+    if let Some((target, false)) = selected
+        && matches!(&target,Target::Close(a) if *a==fresh)
+    {
+        assert!(matches!(execute(&rx, &target, false, "close calculator"), Said::Closing(_)));
+    } else {
+        apps::close_app(&fresh);
+        panic!("could not select the test window");
+    }
+    assert!((0..20).any(|_| {
+        wait();
+        !apps::running().iter().any(|a| a.windows == windows)
+    }));
+    assert!(exact);
 }
