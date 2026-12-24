@@ -502,6 +502,7 @@ Right	Справа
 Rose	Роза
 Same as Windows	Как в Windows
 Save	Сохранить
+Save filtered commands and results in data/voice-debug.log	Сохранять отфильтрованные команды и результаты в data/voice-debug.log
 Saved as {}	Сохранено как {}
 Saved just now	Сохранено только что
 Saved {} ago	Сохранено {} назад
@@ -687,6 +688,7 @@ Version {}	Версия {}
 Violet	Фиалка
 Voice access	Голосовой доступ
 Voice commands	Голосовые команды
+Voice diagnostics	Диагностика речи
 Voice is on	Голос включён
 Voice key	Голосовая клавиша
 Volume	Громкость

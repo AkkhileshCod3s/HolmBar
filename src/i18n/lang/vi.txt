@@ -502,6 +502,7 @@ Right	Phải
 Rose	Hồng
 Same as Windows	Giống Windows
 Save	Lưu
+Save filtered commands and results in data/voice-debug.log	Lưu lệnh đã lọc và kết quả vào data/voice-debug.log
 Saved as {}	Đã lưu thành {}
 Saved just now	Vừa lưu xong
 Saved {} ago	Đã lưu {} trước
@@ -687,6 +688,7 @@ Version {}	Phiên bản {}
 Violet	Tím
 Voice access	Truy nhập bằng giọng nói
 Voice commands	Lệnh giọng nói
+Voice diagnostics	Chẩn đoán giọng nói
 Voice is on	Giọng nói đang bật
 Voice key	Phím giọng nói
 Volume	Âm lượng

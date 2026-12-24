@@ -503,6 +503,7 @@ Right	ימין
 Rose	ורד
 Same as Windows	כמו ב-Windows
 Save	שמירה
+Save filtered commands and results in data/voice-debug.log	שמירת פקודות מסוננות ותוצאות בקובץ data/voice-debug.log
 Saved as {}	נשמר בשם {}
 Saved just now	נשמר כרגע
 Saved {} ago	נשמר לפני {}
@@ -688,6 +689,7 @@ Version {}	גרסה {}
 Violet	סגול
 Voice access	גישה קולית
 Voice commands	פקודות קוליות
+Voice diagnostics	אבחון קולי
 Voice is on	הקול פעיל
 Voice key	מקש קולי
 Volume	עוצמת קול

@@ -886,7 +886,7 @@ pub struct VoiceCfg {
     pub enabled: bool,
     /// Restarts the listener. A wake phrase is still required.
     pub hotkey: Hotkey,
-    /// Self-test: short island messages for each voice step. Never logged.
+    /// Show diagnostics and save filtered local command events. Off by default.
     pub debug: bool,
     /// Windows fallback wake threshold; "low" also takes Low, for testing.
     pub wake_confidence: WakeConfidence,

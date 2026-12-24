@@ -505,6 +505,7 @@ pub fn pages() -> Vec<Page> {
                             get: |c| chosen_key(VOICE_KEYS, c.voice.hotkey),
                         },
                     ),
+                    row(k!("Voice diagnostics"), k!("Save filtered commands and results in data/voice-debug.log"), toggle("voice", "debug", |c| c.voice.debug)),
                     row(k!("Copy screenshots"), k!("Ready to paste; each one is saved in your Screenshots folder too"), toggle("screenshots", "copy", |c| c.screenshots.copy)),
                     row(k!("Preview files with Space"), k!("In Explorer and on the desktop; arrow keys go on, Space or Esc closes"), toggle("preview", "enabled", |c| c.preview.enabled)).apart(),
                     row(k!("New wallpaper every day"), k!("From the section you switch \"Daily\" on for in the Wallpapers tab"), toggle("wallpapers", "daily", |c| c.wallpapers.daily)),

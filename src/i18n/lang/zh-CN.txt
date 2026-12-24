@@ -502,6 +502,7 @@ Right	右侧
 Rose	玫瑰
 Same as Windows	与 Windows 相同
 Save	保存
+Save filtered commands and results in data/voice-debug.log	已筛选的命令和结果保存至 data/voice-debug.log
 Saved as {}	已另存为 {}
 Saved just now	刚刚已保存
 Saved {} ago	{}前已保存
@@ -687,6 +688,7 @@ Version {}	版本 {}
 Violet	紫罗兰
 Voice access	语音访问
 Voice commands	语音命令
+Voice diagnostics	语音诊断
 Voice is on	语音已开启
 Voice key	语音快捷键
 Volume	音量

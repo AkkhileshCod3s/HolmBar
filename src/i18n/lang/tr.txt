@@ -502,6 +502,7 @@ Right	Sağ
 Rose	Gül
 Same as Windows	Windows ile aynı
 Save	Kaydet
+Save filtered commands and results in data/voice-debug.log	Filtrelenen komut ve sonuçların kaydedildiği dosya data/voice-debug.log
 Saved as {}	{} olarak kaydedildi
 Saved just now	Az önce kaydedildi
 Saved {} ago	{} önce kaydedildi
@@ -687,6 +688,7 @@ Version {}	Sürüm {}
 Violet	Mor
 Voice access	Sesli erişim
 Voice commands	Sesli komutlar
+Voice diagnostics	Ses tanılama
 Voice is on	Ses açık
 Voice key	Ses tuşu
 Volume	Ses düzeyi

@@ -502,6 +502,7 @@ Right	오른쪽
 Rose	로즈
 Same as Windows	Windows와 동일
 Save	저장
+Save filtered commands and results in data/voice-debug.log	필터링된 명령과 결과 저장 위치 data/voice-debug.log
 Saved as {}	{}(으)로 저장됨
 Saved just now	방금 저장됨
 Saved {} ago	{} 전에 저장됨
@@ -687,6 +688,7 @@ Version {}	버전 {}
 Violet	바이올렛
 Voice access	음성 액세스
 Voice commands	음성 명령
+Voice diagnostics	음성 진단
 Voice is on	음성 켜짐
 Voice key	음성 키
 Volume	볼륨

@@ -502,6 +502,7 @@ Right	右
 Rose	ローズ
 Same as Windows	Windows と同じ
 Save	保存
+Save filtered commands and results in data/voice-debug.log	フィルター済みのコマンドと結果の保存先 data/voice-debug.log
 Saved as {}	{} として保存しました
 Saved just now	たった今保存しました
 Saved {} ago	{}前に保存しました
@@ -687,6 +688,7 @@ Version {}	バージョン {}
 Violet	バイオレット
 Voice access	音声アクセス
 Voice commands	音声コマンド
+Voice diagnostics	音声診断
 Voice is on	音声オン
 Voice key	音声キー
 Volume	音量

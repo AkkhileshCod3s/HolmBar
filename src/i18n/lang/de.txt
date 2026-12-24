@@ -502,6 +502,7 @@ Right	Rechts
 Rose	Rosé
 Same as Windows	Wie Windows
 Save	Speichern
+Save filtered commands and results in data/voice-debug.log	Gefilterte Befehle und Ergebnisse speichern in data/voice-debug.log
 Saved as {}	Gespeichert als {}
 Saved just now	Gerade gespeichert
 Saved {} ago	Vor {} gespeichert
@@ -687,6 +688,7 @@ Version {}	Version {}
 Violet	Violett
 Voice access	Sprachzugriff
 Voice commands	Sprachbefehle
+Voice diagnostics	Sprachdiagnose
 Voice is on	Sprache ist an
 Voice key	Sprachtaste
 Volume	Lautstärke

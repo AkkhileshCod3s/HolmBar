@@ -502,6 +502,7 @@ Right	Direita
 Rose	Rosa
 Same as Windows	Igual ao Windows
 Save	Salvar
+Save filtered commands and results in data/voice-debug.log	Salvar comandos filtrados e resultados em data/voice-debug.log
 Saved as {}	Salvo como {}
 Saved just now	Salvo agora mesmo
 Saved {} ago	Salvo há {}
@@ -687,6 +688,7 @@ Version {}	Versão {}
 Violet	Violeta
 Voice access	Acesso por voz
 Voice commands	Comandos de voz
+Voice diagnostics	Diagnóstico de voz
 Voice is on	Voz ativada
 Voice key	Tecla de voz
 Volume	Volume

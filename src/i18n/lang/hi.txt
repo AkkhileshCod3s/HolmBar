@@ -502,6 +502,7 @@ Right	दाएँ
 Rose	गुलाबी
 Same as Windows	Windows के समान
 Save	सहेजें
+Save filtered commands and results in data/voice-debug.log	फ़िल्टर किए गए कमांड और नतीजों की फ़ाइल data/voice-debug.log
 Saved as {}	{} के रूप में सहेजा गया
 Saved just now	अभी सहेजा गया
 Saved {} ago	{} पहले सहेजा गया
@@ -687,6 +688,7 @@ Version {}	संस्करण {}
 Violet	बैंगनी
 Voice access	वॉइस एक्सेस
 Voice commands	वॉइस कमांड
+Voice diagnostics	वॉइस जाँच
 Voice is on	वाणी चालू है
 Voice key	वाणी कुंजी
 Volume	वॉल्यूम

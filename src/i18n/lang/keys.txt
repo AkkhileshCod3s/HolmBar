@@ -494,6 +494,7 @@ Right
 Rose
 Same as Windows
 Save
+Save filtered commands and results in data/voice-debug.log
 Saved as {}
 Saved just now
 Saved {} ago
@@ -679,6 +680,7 @@ Version {}
 Violet
 Voice access
 Voice commands
+Voice diagnostics
 Voice is on
 Voice key
 Volume
