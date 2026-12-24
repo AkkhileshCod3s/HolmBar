@@ -281,6 +281,24 @@ fn collect_shortcuts(dir: &Path, depth: usize, out: &mut Vec<AppEntry>, seen: &m
     }
 }
 
+// App Paths may re-list an AppsFolder item by executable stem. Only
+// collapse it if all three identities agree. Keep genuine collisions.
+fn registered_alias(apps:&[AppEntry],stem:&str,exe:&Path)->bool{
+    let key=normalise(stem);
+    let product=crate::voice::commands::resolve_alias(&key);
+    key!=product && exe.file_stem().and_then(|s|s.to_str()).is_some_and(|s|s.eq_ignore_ascii_case(stem))
+        && apps.iter().any(|app|normalise(&app.name)==product &&
+            matches!(&app.target,LaunchTarget::AppsFolder(id) if id.eq_ignore_ascii_case(stem)))
+}
+
+#[test]
+fn only_collapse_corresponding_app_path(){
+    let apps=[AppEntry{name:"Google Chrome".into(),target:LaunchTarget::AppsFolder("Chrome".into()),hints:vec![]}];
+    assert!(registered_alias(&apps,"chrome",Path::new("chrome.exe")));
+    assert!(!registered_alias(&apps,"chrome",Path::new("other.exe")));
+    assert!(!registered_alias(&apps,"code",Path::new("code.exe")));
+}
+
 /// Reads `App Paths` registry entries (`HKLM` and `HKCU`).
 fn collect_app_paths(out: &mut Vec<AppEntry>, seen: &mut HashSet<String>) {
     const SUBKEY: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths";
@@ -299,7 +317,7 @@ fn collect_app_paths(out: &mut Vec<AppEntry>, seen: &mut HashSet<String>) {
             let Some(exe) = raw.as_deref().and_then(clean_exe_path) else { continue };
             let Some(stem) = name.strip_suffix(".exe").or_else(|| name.strip_suffix(".EXE")) else { continue };
             let stem = stem.trim();
-            if stem.is_empty() {
+            if stem.is_empty() || registered_alias(out,stem,&exe) {
                 continue;
             }
             let mut hints = Vec::new();
