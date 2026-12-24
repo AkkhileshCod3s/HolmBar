@@ -273,8 +273,11 @@ mod tests {
             },
         ];
         assert!(save_to(&file, &entries));
-        let raw = std::fs::read_to_string(&file).unwrap();
-        assert!(!raw.contains("sk-openai-secret-abcd") && !raw.contains("sk-custom-secret-1234"), "keys are sealed on disk");
+        // Store seals the whole file, so the bytes need not be valid UTF-8.
+        let raw = std::fs::read(&file).unwrap();
+        for entry in &entries {
+            assert!(!raw.windows(entry.key.len()).any(|w| w == entry.key.as_bytes()), "keys are sealed on disk");
+        }
         let got = load_from(&file);
         assert_eq!(
             got,
