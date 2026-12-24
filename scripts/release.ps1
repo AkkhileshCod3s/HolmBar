@@ -11,6 +11,7 @@ param(
     [string]$Notes = '',
     [string]$Keys,
     [string]$Gh = 'gh',
+    [string]$VoiceDir = '',
     [switch]$Publish
 )
 $ErrorActionPreference = 'Stop'
@@ -52,12 +53,7 @@ try {
     # The portable copy (#31): the app in a folder of its own. Its settings
     # stay in a data folder beside it, and updates replace it where it is.
     $zip = Join-Path $dist 'Holmbar-portable-x64.zip'
-    $box = Join-Path $dist 'portable'
-    Remove-Item -Recurse -Force $box -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Force "$box\Holmbar" | Out-Null
-    Copy-Item 'target\release\holmbar.exe' "$box\Holmbar\holmbar.exe"
-    Compress-Archive -Path "$box\Holmbar" -DestinationPath $zip -Force
-    Remove-Item -Recurse -Force $box
+    & (Join-Path $PSScriptRoot 'portable.ps1') -VoiceDir $VoiceDir -OutFile $zip
     Write-Host "Ready: $setup, $zip"
 
     if (-not $Publish) { return }

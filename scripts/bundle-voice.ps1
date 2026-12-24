@@ -6,7 +6,7 @@
 #   sherpa-onnx-c-api.dll   (Apache 2.0)
 #   onnxruntime.dll         (MIT)
 #   silero_vad.onnx         (optional, MIT)
-#   kws\encoder*.onnx, decoder*.onnx, joiner*.onnx, tokens.txt, keywords.txt
+#   kws\encoder*.onnx, decoder*.onnx, joiner*.onnx, tokens.txt
 #   asr\encoder*.onnx, decoder*.onnx, joiner*.onnx, tokens.txt
 #   tts\                    (optional future VITS/Piper model + tokens.txt)
 param(
@@ -37,7 +37,6 @@ $required = @(
     'sherpa-onnx-c-api.dll',
     'onnxruntime.dll',
     'kws\tokens.txt',
-    'kws\keywords.txt',
     'asr\tokens.txt'
 )
 foreach ($rel in $required) {

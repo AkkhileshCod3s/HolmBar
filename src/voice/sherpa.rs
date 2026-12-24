@@ -110,57 +110,39 @@ pub struct SherpaPaths {
 }
 
 impl SherpaPaths {
-    /// Directory containing the HolmBar executable, used to locate bundled
-    /// default runtime DLLs and lightweight models regardless of CWD.
-    fn bundled_dir() -> PathBuf {
-        std::env::current_exe()
-            .ok()
-            .and_then(|p| p.parent().map(|d| d.join("voice")))
-            .unwrap_or_else(|| PathBuf::from("voice"))
-    }
-
-    fn user_dir() -> PathBuf {
-        data_dir().join("voice")
-    }
-
-    /// Resolves a candidate path across: explicit config path -> user data dir
-    /// (optional downloaded upgrades that survive updates) -> bundled exe dir.
-    fn resolve(&self, explicit: &str, relative: &str, check: impl Fn(&Path) -> bool) -> PathBuf {
-        if !explicit.trim().is_empty() {
-            return PathBuf::from(explicit.trim());
-        }
+    fn root(&self) -> PathBuf {
         if !self.sherpa_dir.trim().is_empty() {
-            return PathBuf::from(self.sherpa_dir.trim()).join(relative);
+            return beside_exe().join(self.sherpa_dir.trim());
         }
-        let user = Self::user_dir().join(relative);
-        if check(&user) {
-            return user;
+        default_root(&beside_exe(), &data_dir())
+    }
+
+    fn resolve(&self, explicit: &str, relative: &str) -> PathBuf {
+        if explicit.trim().is_empty() {
+            self.root().join(relative)
+        } else {
+            beside_exe().join(explicit.trim())
         }
-        let bundled = Self::bundled_dir().join(relative);
-        if check(&bundled) {
-            return bundled;
-        }
-        user
     }
 
     pub fn dll_path(&self) -> PathBuf {
-        self.resolve("", "sherpa-onnx-c-api.dll", |p| p.is_file())
+        self.resolve("", "sherpa-onnx-c-api.dll")
     }
 
     pub fn kws_dir(&self) -> PathBuf {
-        self.resolve(&self.kws_model_dir, "kws", |p| p.is_dir())
+        self.resolve(&self.kws_model_dir, "kws")
     }
 
     pub fn asr_dir(&self) -> PathBuf {
-        self.resolve(&self.asr_model_dir, "asr", |p| p.is_dir())
+        self.resolve(&self.asr_model_dir, "asr")
     }
 
     pub fn vad_path(&self) -> PathBuf {
-        self.resolve(&self.vad_model_path, "silero_vad.onnx", |p| p.is_file())
+        self.resolve(&self.vad_model_path, "silero_vad.onnx")
     }
 
     pub fn tts_dir(&self) -> PathBuf {
-        self.resolve(&self.tts_model_dir, "tts", |p| p.is_dir())
+        self.resolve(&self.tts_model_dir, "tts")
     }
 
     /// Validates that required runtime and default model files exist before
@@ -177,8 +159,8 @@ impl SherpaPaths {
             }
         }
         let kws = self.kws_dir();
-        if !kws.join("tokens.txt").is_file() || !kws.join("keywords.txt").is_file() {
-            return Err(format!("missing KWS tokens.txt or keywords.txt in {}", kws.display()));
+        if !kws.join("tokens.txt").is_file() {
+            return Err(format!("missing KWS tokens.txt in {}", kws.display()));
         }
         let asr = self.asr_dir();
         if !asr.join("tokens.txt").is_file() {
@@ -188,18 +170,29 @@ impl SherpaPaths {
     }
 }
 
-/// True when the bundled voice runtime and model folders exist under `voice_dir`:
-/// `asr/`, `kws/`, `sherpa-onnx-c-api.dll`, and `onnxruntime.dll`.
-pub fn bundled_files_present_in(voice_dir: &Path) -> bool {
-    voice_dir.join("asr").is_dir()
-        && voice_dir.join("kws").is_dir()
-        && voice_dir.join("sherpa-onnx-c-api.dll").is_file()
-        && voice_dir.join("onnxruntime.dll").is_file()
+fn beside_exe() -> PathBuf {
+    std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_owned)).unwrap_or_default()
 }
 
-/// True when the bundled voice files sit beside the executable (`voice\`).
+// Older portable builds used app\voice. Don't mix incomplete upgrades with a bundle.
+fn default_root(exe: &Path, data: &Path) -> PathBuf {
+    let bundled = exe.join("voice");
+    [data.join("voice"), bundled.clone(), exe.join("app/voice")]
+        .into_iter().find(|root| bundled_files_present_in(root)).unwrap_or(bundled)
+}
+
+fn bundled_files_present_in(root: &Path) -> bool {
+    root.join("sherpa-onnx-c-api.dll").is_file()
+        && root.join("onnxruntime.dll").is_file()
+        && ["kws", "asr"].iter().all(|name| {
+            let dir = root.join(name);
+            dir.join("tokens.txt").is_file()
+                && ["encoder", "decoder", "joiner"].iter().all(|part| find_onnx_adaptive(&dir, part, true).is_some())
+        })
+}
+
 pub fn bundled_files_present() -> bool {
-    bundled_files_present_in(&SherpaPaths::bundled_dir())
+    bundled_files_present_in(&SherpaPaths::default().root())
 }
 
 // ---------- Official sherpa-onnx C API struct layouts ----------
@@ -607,10 +600,9 @@ impl SherpaEngine {
         let kws_join = find_onnx_adaptive(&kws_dir, "joiner", true)
             .ok_or_else(|| format!("missing KWS joiner in {}", kws_dir.display()))?;
         let kws_tokens = kws_dir.join("tokens.txt");
-        let kws_file = kws_dir.join("keywords.txt");
-        if !kws_tokens.is_file() || !kws_file.is_file() {
-            return Err(format!("missing tokens.txt or keywords.txt in {}", kws_dir.display()));
-        }
+        // The old bundle contains unrelated wake phrases. Supply only Eva,
+        // encoded with the English Zipformer vocabulary, even after an update.
+        let keywords = "▁HE Y ▁E V A @eva\n▁HE Y ▁A V A @eva\n";
 
         let asr_dir = paths.asr_dir();
         let asr_tokens = asr_dir.join("tokens.txt");
@@ -622,7 +614,6 @@ impl SherpaEngine {
         let c_kws_dec = cstr_path(&kws_dec)?;
         let c_kws_join = cstr_path(&kws_join)?;
         let c_kws_tokens = cstr_path(&kws_tokens)?;
-        let c_kws_file = cstr_path(&kws_file)?;
         let c_cpu = c"cpu";
 
         let kws_cfg = KeywordSpotterConfig {
@@ -650,12 +641,12 @@ impl SherpaEngine {
             },
             max_active_paths: hw.max_active_paths,
             num_trailing_blanks: 1,
-            // Tuned for custom multi-syllable phrases ("HEY HOLMBAR") on GigaSpeech KWS.
-            keywords_score: 1.5,
-            keywords_threshold: 0.20,
-            keywords_file: c_kws_file.as_ptr(),
-            keywords_buf: ptr::null(),
-            keywords_buf_size: 0,
+
+            keywords_score: 2.5,
+            keywords_threshold: 0.15,
+            keywords_file: ptr::null(),
+            keywords_buf: keywords.as_ptr().cast(),
+            keywords_buf_size: keywords.len() as c_int,
         };
         let kws = unsafe { (api.create_kws)(&kws_cfg) };
         if kws.is_null() {
@@ -666,7 +657,7 @@ impl SherpaEngine {
             unsafe { (api.destroy_kws)(kws) };
             return Err("SherpaOnnxCreateKeywordStream returned null".into());
         }
-        log::debug("voice: KWS ready (score=1.5, threshold=0.20; ASR will lazy-load on first activation)");
+        log::debug("voice: KWS ready (score=2.5, threshold=0.15; ASR will lazy-load on first activation)");
 
         let tts = Tts::try_load(&api, &paths.tts_dir(), hw);
 
@@ -1070,33 +1061,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bundled_files_require_asr_kws_and_both_dlls() {
-        let base = std::env::temp_dir().join(format!("holmbar-voice-test-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        std::fs::create_dir_all(&base).unwrap();
-
-        assert!(!bundled_files_present_in(&base));
-
-        std::fs::create_dir_all(base.join("asr")).unwrap();
-        assert!(!bundled_files_present_in(&base));
-
-        std::fs::create_dir_all(base.join("kws")).unwrap();
-        assert!(!bundled_files_present_in(&base));
-
-        std::fs::write(base.join("sherpa-onnx-c-api.dll"), b"").unwrap();
-        assert!(!bundled_files_present_in(&base));
-
-        std::fs::write(base.join("onnxruntime.dll"), b"").unwrap();
-        assert!(bundled_files_present_in(&base));
-
-        // Removing any one required entry flips it back to false.
-        std::fs::remove_file(base.join("onnxruntime.dll")).unwrap();
-        assert!(!bundled_files_present_in(&base));
-
-        std::fs::write(base.join("onnxruntime.dll"), b"").unwrap();
-        std::fs::remove_dir(base.join("kws")).unwrap();
-        assert!(!bundled_files_present_in(&base));
-
-        let _ = std::fs::remove_dir_all(&base);
+    fn portable_layouts_and_partial_upgrades_resolve_as_one_bundle() {
+        let base = std::env::temp_dir().join(format!("holmbar-layout-{}", std::process::id()));
+        let data = base.join("data");
+        for root in [base.join("app/voice"), base.join("voice"), data.join("voice")] {
+            for part in ["asr", "kws"] {
+                let dir = root.join(part);
+                std::fs::create_dir_all(&dir).unwrap();
+                for file in ["tokens.txt", "encoder.int8.onnx", "decoder.onnx", "joiner.onnx"] {
+                    std::fs::write(dir.join(file), []).unwrap();
+                }
+            }
+            std::fs::write(root.join("onnxruntime.dll"), []).unwrap();
+            assert!(!bundled_files_present_in(&root));
+            if root == data.join("voice") {
+                assert_eq!(default_root(&base, &data), base.join("voice"));
+            }
+            std::fs::write(root.join("sherpa-onnx-c-api.dll"), []).unwrap();
+            assert_eq!(default_root(&base, &data), root);
+        }
+        std::fs::remove_dir_all(base).unwrap();
     }
 }
