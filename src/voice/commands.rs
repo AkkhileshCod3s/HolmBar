@@ -26,6 +26,9 @@ const LEADING_NOISE: &[&str] = &[
     "can you",
     "will you",
     "kindly",
+    "please just",
+    "bhai",
+    "mere liye",
     "yaar",
     "zara",
     "umm",
@@ -252,9 +255,9 @@ pub fn parse(text: &str) -> Option<Command> {
     }
     let hindi = rest.strip_suffix(" please").unwrap_or(rest);
     for (verb, open) in [
-        ("khol do", true), ("kholo", true), ("kholna", true), ("khol de", true),
+        ("khol do", true), ("khol", true), ("khol dijiye", true), ("chala do", true), ("open kar", true), ("kholo", true), ("kholna", true), ("khol de", true),
         ("open karo", true), ("open kar do", true), ("chalao", true),
-        ("band kar do", false), ("band karo", false), ("band kar", false),
+        ("band kar do", false), ("band kardo", false), ("band karna", false), ("band kijiye", false), ("close kar", false), ("band karo", false), ("band kar", false),
         ("close karo", false), ("close kar do", false),
     ] {
         if let Some(target) = hindi.strip_suffix(verb).and_then(|s| s.strip_suffix(' ')) {
@@ -262,6 +265,11 @@ pub fn parse(text: &str) -> Option<Command> {
             if !name.is_empty() && !looks_like_non_app_request(&name) {
                 return Some(if open { Command::Open(name) } else { Command::Close(name) });
             }
+        }
+    }
+    for (prefix,open) in [("kholo ",true),("khol do ",true),("band karo ",false),("band kar do ",false)] {
+        if let Some(name) = hindi.strip_prefix(prefix) {
+            return Some(if open {Command::Open(name.into())} else {Command::Close(name.into())});
         }
     }
     let (is_open, raw_target) = if let Some(t) = OPEN_PHRASES.iter().find_map(|p| starts_with_phrase(rest, p)) {
@@ -695,4 +703,92 @@ mod tests {
         assert_eq!(p.len(), 5);
         assert_eq!(&p[..2], ["open first", "close first"]);
     }
+}
+
+/// Return an index, never a shell string. The flag requires explicit confirmation.
+pub fn select(query: &str, names: &[String], hints: &[&[String]]) -> Option<(usize, bool)> {
+    let key = normalise(query);
+    if key.is_empty() {
+        return None;
+    }
+    // An executable stem or a product alias can also be another program's
+    // complete display name. Never silently substitute the other entry.
+    let mut exact = names.iter().enumerate().filter(|(_, name)| normalise(name) == key);
+    if let Some((i, _)) = exact.next() {
+        if exact.next().is_some() {
+            return None;
+        }
+        let alias = normalise(resolve_alias(&key));
+        let collision = alias != key && names.iter().any(|name| normalise(name) == alias);
+        return Some((i, collision));
+    }
+    match best_match_with_hints(&key, names, hints) {
+        Match::Found(i) => {
+            let name = normalise(&names[i]);
+            return Some((i, name != key && name != normalise(resolve_alias(&key))));
+        }
+        Match::Ambiguous(_) => return None,
+        Match::NotFound => {}
+    }
+    let key = key.replace(' ', "");
+    if !(4..=48).contains(&key.len()) || !key.is_ascii() {
+        return None;
+    }
+    let mut scored = Vec::new();
+    for (i, name) in names.iter().enumerate() {
+        let canonical = normalise(name);
+        let alias = APP_ALIASES.iter().filter(|(_, target)| *target == canonical).map(|(alias, _)| *alias);
+        let mut score = usize::MAX;
+        for candidate in std::iter::once(canonical.as_str())
+            .chain(alias)
+            .chain(hints.get(i).into_iter().flat_map(|list| list.iter().map(String::as_str)))
+        {
+            let candidate = normalise(candidate).replace(' ', "");
+            if !candidate.is_ascii() || candidate.len().abs_diff(key.len()) > 2 {
+                continue;
+            }
+            let distance = edits(key.as_bytes(), candidate.as_bytes());
+            if distance <= 2 && distance * 3 <= candidate.len().max(key.len()) {
+                score = score.min(distance);
+            }
+        }
+        if score != usize::MAX {
+            scored.push((score, i));
+        }
+    }
+    scored.sort_unstable();
+    let &(score, i) = scored.first()?;
+    if scored.get(1).is_some_and(|next| next.0 == score) {
+        return None;
+    }
+    Some((i, true))
+}
+
+fn edits(a: &[u8], b: &[u8]) -> usize {
+    let mut row: Vec<_> = (0..=b.len()).collect();
+    for (i, x) in a.iter().enumerate() {
+        let mut prev = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let cost = (prev + usize::from(x != y)).min(row[j] + 1).min(row[j + 1] + 1);
+            prev = row[j + 1];
+            row[j + 1] = cost;
+        }
+    }
+    row[b.len()]
+}
+
+#[test]
+fn installed_names_and_corrections_have_different_permissions() {
+    let names = ["Notepad", "Google Chrome", "My Research Tool", "Calculator"].map(String::from);
+    assert_eq!(select("chrome", &["Chrome".into(), "Google Chrome".into()], &[]), Some((0, true)));
+    assert_eq!(select("editor", &["Editor".into(), "Editor".into()], &[]), None);
+    assert_eq!(select("notep", &names, &[]), Some((0, true)));
+    assert_eq!(select("chrome", &names, &[]), Some((1, false)));
+    assert_eq!(select("my research tool", &names, &[]), Some((2, false)));
+    assert_eq!(select("my reseach tool", &names, &[]), Some((2, true)));
+    assert_eq!(select("calculeter", &names, &[]), Some((3, true)));
+    assert_eq!(select("paint", &["Pains".into(), "Point".into()], &[]), None);
+    assert_eq!(parse("bhai calculator khol dijiye"), Some(Command::Open("calculator".into())));
+    assert_eq!(parse("band karo chrome"), Some(Command::Close("chrome".into())));
 }
