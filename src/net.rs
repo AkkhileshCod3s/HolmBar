@@ -56,7 +56,12 @@ impl Net {
     /// caller can read what the server said. `None` when the body is over 2 MB.
     /// Only a network failure or running out of time is an error.
     pub fn post_json(&self, url: &str, headers: &[(String, String)], body: &str) -> Result<Option<(u16, String)>> {
-        let deadline = Instant::now() + POST_TIMEOUT;
+        self.post_json_with_timeout(url, headers, body, POST_TIMEOUT)
+    }
+
+    /// Voice uses a shorter deadline than long conversations in the Chat tab.
+    pub fn post_json_with_timeout(&self, url: &str, headers: &[(String, String)], body: &str, timeout: Duration) -> Result<Option<(u16, String)>> {
+        let deadline = Instant::now() + timeout;
         let content = HttpStringContent::CreateFromStringWithEncodingAndMediaType(
             &HSTRING::from(body),
             UnicodeEncoding::Utf8,
