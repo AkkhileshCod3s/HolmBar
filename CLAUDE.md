@@ -407,15 +407,20 @@ cleared on reset or when the tab closes.
 
 ## Voice control
 
-`src/voice/` hears "Holmbar" (or the `[voice] hotkey`, Ctrl+Alt+H) and runs one
-spoken "open/close <app>" through Windows' own speech recogniser with list
-constraints only: on-PC, nothing online, nothing said or no app name logged, no
-audio kept. `engine.rs` is the worker thread (`VoiceWatch`), which never touches
-the UI and answers with `AppEvent::Voice(..)`; its words show as the
-`PopupKind::Voice` popup. `state.rs` is the pure phase machine (wake → listen →
-choose → show) with the debounce; `commands.rs` and `apps.rs` hold the pure
-parsing and the app lists/acts. `[voice] enabled` off stops the thread and frees
-the microphone.
+The portable bundle enables voice by default when both model sets and DLLs
+are present. Respect explicit `[voice] enabled`. See [docs/voice.md](docs/voice.md)
+for layouts and the isolated packaging and test commands. Never zip an existing
+installation. Its data directory can contain keys, history and settings.
+
+`src/voice/engine.rs` owns capture and recovery on the worker thread. `audio.rs`
+normalizes WASAPI to 16 kHz mono. `listener.rs` is shared by live capture and
+PCM replay. `sherpa.rs` dynamically links the bundled C API and supplies the
+“Hey Eva” keywords. Never call InputFinished on a stream you will reuse.
+Ctrl+Alt+H restarts wake detection. The Windows list-grammar fallback supports
+app commands only, using `state.rs`. `commands.rs` and `apps.rs` parse and
+resolve catalog entries. Close through normal window messages only.
+`ask.rs` submits post-wake question text to chat on a separate thread.
+`AppEvent::Voice` drives the notch popups. Never log requests or replies.
 
 ## Where it stands
 

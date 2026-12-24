@@ -33,7 +33,7 @@ glass dock.
 
 ## Contents
 
-[Install](#install) · [The island](#the-island) · [AI chat](#ai-chat) ·
+[Install](#install) · [The island](#the-island) · [Voice](#voice) · [AI chat](#ai-chat) ·
 [The dock](#the-dock) · [File preview](#file-preview) · [Updates](#updates) ·
 [Uninstall](#uninstall) · [What goes online](#what-goes-online) ·
 [Your data](#your-data) · [Questions](#questions) ·
@@ -194,6 +194,24 @@ networks, Bluetooth devices, accessibility, projecting and casting. Scroll over
 the tiles for the second page. What your PC doesn't have, such as Wi-Fi on a
 desktop with a cable, is grey and comes last.
 
+## Voice
+
+Extract the entire voice-enabled portable ZIP and open `holmbar.exe`. With a
+complete `voice` folder, **Voice commands** starts on by default. An existing
+off setting is respected. Allow Windows microphone access for desktop apps.
+
+Say **“Hey Eva, open Calculator”** or **“Hey Eva, close Calculator”**. You can
+also pause after the wake phrase. Apps get a normal close request and can ask
+you to save. Ctrl+Alt+H restarts listening and still requires “Hey Eva”.
+
+For a question like **“Hey Eva, what is a solar eclipse?”**, the notch shows
+the reply from the first configured chat provider in Holmbar’s list, with
+local Ollama as the default if none are configured. Speech recognition runs
+locally. Only the text of a recognized non-app request goes to chat. Recognition
+can make mistakes, especially with other voices nearby. Switch Voice commands
+off in Settings to release the microphone. See the [voice guide](docs/voice.md)
+for compatibility, limitations and tests.
+
 ## AI chat
 
 Chat with an AI model from inside the island, using **your own API key**.
@@ -305,7 +323,7 @@ files is sent.
 | LRCLIB | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted its link in Settings, Calendar | a request for that calendar, by its link |
 | Google | only when you pick "Search the web for …" | the words you typed |
-| The AI provider you chose | only when you send a message in AI chat | the conversation and the model name, with your own key |
+| The AI provider you chose | when you send a chat message or Eva recognizes a non-app request | the conversation or spoken question as text, and the model name |
 
 As with any website, these services see your internet address. The whole
 [privacy page](PRIVACY.md) is short, too.

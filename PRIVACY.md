@@ -1,6 +1,6 @@
 # Privacy
 
-Last changed: 9 December 2026. This is for Holmbar from the Microsoft Store
+Last changed: 24 December 2026. This is for Holmbar from the Microsoft Store
 and from GitHub.
 
 **In short:** Holmbar has no account, no advertising and no tracking. Its
@@ -13,7 +13,7 @@ PC.
 |---|---|---|
 | What you copy | the clipboard history | at most 200 items unless you choose another number, until you delete them |
 | Your notifications, if Windows gives it access | to show them in the island | not saved |
-| The microphone, only with Voice control switched on | to hear "open/close <app>". Windows checks the words on this PC; nothing is sent anywhere | not saved, nothing said is kept or logged |
+| The microphone with Voice commands on (the default with a complete voice bundle) | to detect “Hey Eva” and recognize speech on this PC | a rolling two seconds in memory for wake verification, then temporary recognition buffers. Holmbar does not save or upload audio or log transcripts |
 | Which app is in front and which run behind it | screen time: names of apps and minutes | at most 14 days |
 | Wi-Fi networks nearby, when you open their list | to show and join them. Windows counts this as your location and asks you first | not saved |
 | What plays on your PC | the music tab | not saved |
@@ -42,8 +42,12 @@ can leave them out. Pictures and settings are ordinary files in both.
 | [LRCLIB](https://lrclib.net) | while music plays, with "Synced lyrics" on (off at first) | the song's title and artist |
 | Your calendar's service (Google Calendar, Outlook, Todoist) | every half hour, once you pasted a calendar's link in Settings | a request for that calendar, by its link |
 | Google | only when you pick "Search the web for …", in your browser | the words you typed |
-| The AI provider you chose | only when you send a message | the conversation and the model name |
+| Your configured AI provider | when you send a chat message or Eva recognizes a non-app request | the conversation or spoken request as text, with formatting instructions and model name |
 | GitHub | only the copy from GitHub: every ten minutes, with "Look for updates" on | a request for the newest version |
+
+Eva uses the first configured provider in the app’s list, or local Ollama
+if none are configured. Recognition errors can cause unintended requests.
+Turn off Voice commands in Settings to stop listening.
 
 AI chat messages go straight to the provider you chose with your own key (or to
 Ollama on this PC). Keys are stored on this PC, sealed for your Windows account,
