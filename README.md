@@ -196,6 +196,11 @@ desktop with a cable, is grey and comes last.
 
 ## Voice
 
+The Whisper portable includes local speech models and a guided microphone
+test. Quit the tray app and run `Test-Eva.cmd` to compare the original
+recognizer with Whisper small and large-v3-turbo. This optional test saves
+recordings locally. See [test instructions and privacy](docs/voice.md).
+
 Extract the entire voice-enabled portable ZIP and open `holmbar.exe`. With a
 complete `voice` folder, **Voice commands** starts on by default. An existing
 off setting is respected. Allow Windows microphone access for desktop apps.

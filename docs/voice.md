@@ -1,5 +1,34 @@
 # Hey Eva on Windows
 
+## Compare the models on this microphone
+
+Quit HolmBar from the tray. In the extracted folder double-click
+`Test-Eva.cmd`. For each prompt click OK, wait one second and speak
+naturally. Keep the room quiet. The test records for five seconds per
+prompt and asks before recording. Cancel between clips to resume later.
+
+| Phrase | Trials |
+| --- | ---: |
+| Hey Eva, open Chrome | 10 |
+| Hey Eva, close Notepad | 10 |
+| Hey Eva, Chrome band karo | 10 |
+| Hey Eva, what is the capital of India? | 3 |
+
+After recording, approve the local comparison. Leave it running until
+the completion message appears. Turbo can take several minutes on a CPU.
+`data\voice-tests\results.txt` gives one row per clip per model. It
+shows filtered words, intent, selected app, result and extra decoding time.
+Each phrase has a separate score. Count only direct matches toward 9/10.
+A confirmation prompt needs an additional action. Zero milliseconds for
+the original recognizer means there is no second decoding pass.
+
+The harness checks intent and installed names, including for close requests.
+It never opens an application, closes a window or calls chat. Verify actual
+actions separately with disposable work, including any save prompts.
+Check the app identity and use “Hey Eva, cancel” for any incorrect prompt.
+Never send the data directory. To start a new recording set, move the
+`voice-tests` folder to a secure local location or delete it.
+
 ## Run the portable build
 
 1. Quit the other Holmbar copy from the tray so it releases its shortcuts.
@@ -147,7 +176,61 @@ application is launched or closed by replay. Results can vary with model
 precision and hardware. These are development fixtures and were also used
 for tuning. They cannot estimate accuracy for new speakers.
 
-### Development replay results
+### Building the Whisper-enabled ZIP
+
+The worker is a static x64 CPU build of whisper.cpp v1.9.6. On machines
+without AVX2, FMA or F16C, the original recognizer remains available.
+Build with Visual Studio C++ tools and CMake. From the repository root,
+with the upstream source extracted to `.tmp/whisper.cpp-1.9.6`, run
+
+```powershell
+cmake -S scripts/whisper -B .tmp/wh-static -A x64 "-DWHISPER_SOURCE=$PWD/.tmp/whisper.cpp-1.9.6"
+cmake --build .tmp/wh-static --config Release --target eva-whisper
+```
+
+In `app/voice/whisper` place `eva-whisper.exe` from the Release directory,
+the upstream MIT licenses as `whisper-cpp-license.txt` and
+`whisper-model-license.txt`, and two multilingual files from
+`ggerganov/whisper.cpp`. The tested model SHA-256 digests are
+
+- `ggml-small-q5_1.bin` — `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb`
+- `ggml-large-v3-turbo-q5_0.bin` — `394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2`
+
+Use the portable packaging command above. The worker keeps one model loaded
+and uses anonymous pipes. It has no network endpoint. The normal build uses
+small. Turbo is available in the comparison tool. A continuous utterance
+may include overlapping wake audio so the first command word survives.
+A pause allows the recognizer to cut the wake phrase before decoding.
+Only a verified request may be routed. The original local engine supplies
+the endpoint and a second intent check. Confidence is a heuristic based on
+token scores and agreement. Keep the old model set in place.
+
+### Whisper development measurements
+
+These Windows x64 CPU measurements use synthetic fixtures. No results
+from the owner's microphone were available during development.
+
+| Test | Small Q5_1 | Large-v3-turbo Q5_0 |
+| --- | ---: | ---: |
+| Raw commands with the expected meaning before spelling repair | 6/7 | 6/7 |
+| Median worker time across eight pre-cut clips | 2.03 s | 13.70 s |
+| Peak worker working set | 375 MiB | 762 MiB |
+
+The worker measurements exclude HolmBar itself and endpoint detection.
+Other build and test jobs ran during some measurements, so timings vary.
+The shorter encoder window lost words and caused repetitions in a turbo
+sample. The packaged worker uses the normal encoder context.
+
+On the final integrated 30 ms replay against the installed names, the
+original recognizer produced two direct routes and five confirmations.
+Small produced five direct routes, one confirmation and one repeat. Both
+routed the question correctly. Small added a median 2.65 seconds after
+endpoint detection on this run. “Chrome band karo” routed directly.
+“Chrome khol do” needed a repeat. The separate live Calculator test used
+the small model and verified a real window opened and closed. No other
+applications were launched or closed for this comparison.
+
+### Earlier development replay results before Whisper
 
 In a separate test I prefixed each clip with three seconds of silence,
 fed 30 ms packets and matched against the installed Windows catalog. The

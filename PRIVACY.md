@@ -13,7 +13,7 @@ PC.
 |---|---|---|
 | What you copy | the clipboard history | at most 200 items unless you choose another number, until you delete them |
 | Your notifications, if Windows gives it access | to show them in the island | not saved |
-| The microphone with Voice commands on (the default with a complete voice bundle) | to detect “Hey Eva” and recognize speech on this PC | a rolling two seconds in memory for wake verification, then temporary recognition buffers. Holmbar does not save or upload audio. Optional Voice diagnostics records filtered command words, matched app names and results locally |
+| The microphone with Voice commands on (the default with a complete voice bundle) | to detect “Hey Eva” and recognize speech on this PC | a rolling two seconds in memory for wake verification, then temporary recognition buffers. Normal listening never saves or uploads audio. The optional local recording test is described below. Optional Voice diagnostics records filtered command words, matched app names and results locally |
 | Which app is in front and which run behind it | screen time: names of apps and minutes | at most 14 days |
 | Wi-Fi networks nearby, when you open their list | to show and join them. Windows counts this as your location and asks you first | not saved |
 | What plays on your PC | the music tab | not saved |
@@ -32,6 +32,12 @@ reminders, screen time, the shelf and Search) is encrypted for your Windows
 account. Copies from password managers are left out unless you switch them on.
 In the copy from GitHub, copies from password managers are encrypted, and you
 can leave them out. Pictures and settings are ordinary files in both.
+
+**Test-Eva.cmd** is an optional local recording test. After you approve a
+prompt, it records five seconds of microphone audio to `data/voice-tests`.
+The test compares local models only. No requests go to chat and no apps
+are controlled during replay. Delete that folder to erase recordings and
+test results. Do not share the folder or include it in a ZIP.
 
 **Voice diagnostics** in Settings → Tabs is off by default. If enabled,
 `data/voice-debug.log` can reveal which applications you request. It omits

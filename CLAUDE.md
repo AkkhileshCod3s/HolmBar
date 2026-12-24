@@ -416,7 +416,11 @@ installation. Its data directory can contain keys, history and settings.
 normalizes WASAPI to 16 kHz mono. `listener.rs` is shared by live capture and
 PCM replay. `sherpa.rs` dynamically links the bundled C API and supplies the
 “Hey Eva” keywords. Never call InputFinished on a stream you will reuse.
-Ctrl+Alt+H restarts wake detection. The Windows list-grammar fallback supports
+The default Whisper-enabled portable uses `src/voice/whisper.rs` and the
+CPU worker in `scripts/whisper`. Retain the original recognizer for local
+wake verification, endpoint detection, fallback, and comparisons. Only the
+interactive `--voice-test` mode may persist microphone recordings. Never
+commit test audio, logs or user data. Ctrl+Alt+H restarts wake detection. The Windows list-grammar fallback supports
 app commands only, using `state.rs`. `commands.rs` and `apps.rs` parse and
 resolve catalog entries. Close through normal window messages only.
 `ask.rs` submits post-wake question text to chat on a separate thread.
