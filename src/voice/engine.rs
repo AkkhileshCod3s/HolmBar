@@ -1,9 +1,5 @@
-//! The voice worker: one thread that owns the recogniser and never touches
-//! the UI, answering with `AppEvent::Voice(..)`. Phase A listens for the
-//! wake word continuously; a wake word or the voice key starts phase B, one
-//! recognition of "open/close <app>" phrases built from the apps this PC has
-//! right now. Only list constraints are compiled, so nothing uses the online
-//! speech service; no audio is kept, and nothing anyone says is logged.
+//! Local wake and speech recognition on a worker. Only verified questions
+//! go to chat, as text. The Windows list recognizer is an app-only fallback.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
@@ -16,24 +12,25 @@ use windows::Media::SpeechRecognition::{
     SpeechRecognitionConfidence, SpeechRecognitionListConstraint, SpeechRecognitionResult, SpeechRecognitionResultStatus, SpeechRecognizer,
 };
 use windows::Win32::Media::Audio::{IMMDeviceEnumerator, MMDeviceEnumerator, eCapture, eConsole};
-use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoInitializeEx, CoCreateInstance};
+use windows::Win32::System::Com::{CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
 use windows::Win32::System::SystemInformation::GetTickCount64;
-use windows::core::{Error, HSTRING, HRESULT, PCWSTR, w};
+use windows::core::{Error, HRESULT, HSTRING, PCWSTR, w};
 
 use crate::events::{AppEvent, EventSender};
 use crate::i18n::{tr, trf};
 use crate::log;
+use crate::voice::Trouble;
 use crate::voice::apps;
 use crate::voice::ask;
 use crate::voice::audio::MicCapture;
 use crate::voice::commands::{self, Command, PHRASE_CAP, WAKE_WORDS};
+use crate::voice::listener::{Heard as Input, Listener};
 use crate::voice::sherpa::{SherpaEngine, SherpaPaths};
 use crate::voice::state::{self, Ev, LISTEN_SILENCE_MS, Phase, Said, VoiceState};
-use crate::voice::Trouble;
 
 /// Messages from the UI thread to the worker.
 enum Ctrl {
-    /// The voice key: start phase B now.
+    /// The voice key: restart wake detection.
     Command,
     /// An audio device was added or removed: re-check and recover cleanly.
     AudioChanged,
@@ -144,22 +141,19 @@ impl VoiceWatch {
         self.alive.load(Ordering::Acquire)
     }
 
-    /// The voice key: straight to a command. Returns `false` if the worker
+    /// The voice key: retry the listener. Returns `false` if the worker
     /// thread is no longer running so the caller can restart it.
     pub fn command(&self) -> bool {
         if !self.is_alive() {
             log::debug("voice: hotkey pressed but worker thread is not running");
             return false;
         }
-        if self.tuning.debug {
-            self.tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Hotkey pressed").into(), hold: false }));
-        }
+        say(&self.tx, tr("Say “Hey Eva” and your request."), false);
         if let Err(e) = self.ctrl.send(Ctrl::Command) {
             log::debug(&format!("voice: failed to send hotkey command to worker: {e}"));
             return false;
         }
-        // Wake-phase recognition blocks until silence otherwise; stop it now so
-        // the user can speak a command straight after pressing Ctrl+Alt+H.
+        // Interrupt a pending Windows wake round so the key takes effect immediately.
         interrupt_wake(&self.cancel_slot);
         true
     }
@@ -197,11 +191,11 @@ fn now_ms() -> u64 {
 /// The user-facing trouble for a speech error, with the settings page that
 /// fixes it. Only E_ACCESSDENIED is a microphone refusal; the privacy-policy
 /// code is online speech being off; anything else is reported as itself, not
-/// blamed on the microphone. The code, the failing call and the exe path go
+/// blamed on the microphone. The code and failing call go
 /// to the debug log — never anything anyone said.
 fn speech_trouble(e: &Error, api: &str, debug: bool) -> Trouble {
     let code = e.code().0 as u32;
-    log::debug(&format!("voice: {api} failed, HRESULT {code:#010x}, exe {:?}: {e}", std::env::current_exe()));
+    log::debug(&format!("voice: {api} failed, HRESULT {code:#010x}"));
     let (base, settings, always_code) = if e.code() == PRIVACY_DENIED {
         (tr("Turn on Speech in Windows Settings, Privacy and security."), SPEECH_SETTINGS, false)
     } else if code == ACCESS_DENIED {
@@ -256,18 +250,10 @@ fn precheck_trouble() -> Option<Trouble> {
     if !has_microphone() {
         return Some(Trouble { text: tr("No microphone found.").into(), settings: SOUND_SETTINGS });
     }
-    if online_speech_off() {
-        return Some(Trouble { text: tr("Turn on Speech in Windows Settings, Privacy and security.").into(), settings: SPEECH_SETTINGS });
-    }
     if SpeechRecognizer::SystemSpeechLanguage().is_err() {
         return Some(Trouble { text: tr("Install a Windows speech language.").into(), settings: LANGUAGE_SETTINGS });
     }
     mic_consent_trouble()
-}
-
-/// "Online speech recognition" is off in Windows' privacy settings.
-fn online_speech_off() -> bool {
-    crate::controls::registry::read_number(w!(r"Software\Microsoft\Speech_OneCore\Settings\OnlineSpeechPrivacy"), w!("HasAccepted")) == Some(0)
 }
 
 /// A microphone refusal Windows records for apps in general, for desktop apps,
@@ -301,7 +287,7 @@ fn mic_consent_trouble() -> Option<Trouble> {
 enum Showed {
     /// Back to phase A.
     Wake,
-    /// The key came while the result showed: another command at once.
+    /// The key came while showing a result. Resume the wake listener now.
     Command,
     /// Voice control went off.
     Stop,
@@ -312,12 +298,6 @@ fn recovery_delay(attempt: u32) -> Duration {
     let shift = attempt.min(5);
     let ms = RECOVERY_BASE_MS.saturating_mul(1u64 << shift).min(RECOVERY_MAX_MS);
     Duration::from_millis(ms)
-}
-
-/// True when a speech error is caused by a permanent privacy/permission setting
-/// that requires user action rather than automatic retry.
-fn is_permission_error(e: &Error) -> bool {
-    e.code() == PRIVACY_DENIED || (e.code().0 as u32) == ACCESS_DENIED
 }
 
 /// Outcome of draining all currently queued control messages.
@@ -359,15 +339,13 @@ fn drain_ctrl(crx: &Receiver<Ctrl>) -> CtrlState {
 /// audio-device change, or stop.
 enum WaitEnd {
     Retry,
-    Command,
     Stop,
 }
 
 fn wait_for_recovery(crx: &Receiver<Ctrl>, delay: Duration) -> WaitEnd {
     match crx.recv_timeout(delay) {
         Ok(Ctrl::Stop) | Err(RecvTimeoutError::Disconnected) => WaitEnd::Stop,
-        Ok(Ctrl::Command) => WaitEnd::Command,
-        Ok(Ctrl::AudioChanged) | Err(RecvTimeoutError::Timeout) => WaitEnd::Retry,
+        Ok(Ctrl::Command | Ctrl::AudioChanged) | Err(RecvTimeoutError::Timeout) => WaitEnd::Retry,
     }
 }
 
@@ -375,24 +353,16 @@ fn wait_for_recovery(crx: &Receiver<Ctrl>, delay: Duration) -> WaitEnd {
 enum Session {
     /// A command round finished and produced a message to display.
     Done(Said),
-    /// The hotkey interrupted wake listening; open a fresh recogniser and go
-    /// straight to the command round without racing the stopped one.
-    RestartCommand,
     /// Audio devices changed during wake listening; rebuild the recogniser.
     RestartWake,
-    /// Permanent privacy/permission error; wait for the hotkey before retrying.
-    Parked,
     /// Transient microphone or engine failure; retry with exponential backoff.
     Recover,
     /// Voice control went off.
     Stop,
 }
 
-/// The thread body: creates a fresh `SpeechRecognizer` for each session so
-/// every command starts with clean microphone and constraint state and
-/// releases the previous session immediately when done. Permission errors park
-/// until the hotkey; transient microphone/engine errors recover automatically
-/// with exponential backoff.
+/// Use a fresh Windows recognizer per session. Both backends retry failures
+/// with backoff and allow the user to retry immediately after fixing permissions.
 fn worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, cancel_slot: &CancelSlot, paths: &SherpaPaths) {
     // Prefer offline sherpa-onnx when the DLL and models are installed;
     // otherwise fall back seamlessly to Windows' built-in SpeechRecognizer.
@@ -402,357 +372,201 @@ fn worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, cancel_slot: &Cance
             sherpa_worker(crx, tx, t, &mut engine);
             return;
         }
-        Err(reason) => {
-            log::debug(&format!("voice: sherpa-onnx unavailable ({reason}); using Windows speech fallback"));
+        Err(_) => {
+            log::debug("voice: offline engine unavailable, using Windows app commands");
         }
     }
 
-    let mut st = VoiceState::waking();
-    let mut straight_to_command = false;
-    let mut failures: u32 = 0;
-
-    if let Some(trouble) = precheck_trouble() {
-        log::debug(&format!("voice: precheck trouble: {}", trouble.text));
-        tx.send(AppEvent::Voice(crate::voice::News::Trouble(trouble)));
-        match waits_for_key(crx) {
-            true => straight_to_command = true,
-            false => return,
-        }
-    } else {
-        log::debug("voice: microphone and speech language ready");
-        crate::voice::set_status(crate::voice::VoiceStatus::Ready);
-    }
+    let mut failures = 0u32;
     loop {
-        match drain_ctrl(crx) {
-            CtrlState::Stop => {
-                log::debug("voice: worker stopped");
-                return;
-            }
-            CtrlState::Command => straight_to_command = true,
-            CtrlState::AudioChanged | CtrlState::None => {}
+        if drain_ctrl(crx) == CtrlState::Stop {
+            return;
         }
-        match SpeechRecognizer::new() {
-            Ok(rec) => {
-                let tag = rec.CurrentLanguage().and_then(|l| l.LanguageTag()).map(|t| t.to_string_lossy()).unwrap_or_else(|_| "?".into());
-                log::debug(&format!("voice: recogniser ready, language {tag}"));
-                failures = 0;
-                let outcome = session(crx, tx, &rec, &mut st, t, straight_to_command, cancel_slot);
-                // Always close the recogniser before waiting or starting the next
-                // session so Windows releases the microphone capture graph cleanly.
-                if let Err(e) = rec.Close() {
-                    log::debug(&format!("voice: rec.Close failed: {e}"));
-                }
-                straight_to_command = false;
-                match outcome {
-                    Session::Done(said) => match show(crx, tx, said, &mut st) {
-                        Showed::Wake => {}
-                        Showed::Command => {
-                            st = state::step(&st, &Ev::Hotkey, now_ms());
-                            straight_to_command = true;
-                        }
-                        Showed::Stop => {
-                            log::debug("voice: worker stopped");
-                            return;
-                        }
-                    },
-                    Session::RestartCommand => {
-                        st = state::step(&st, &Ev::Hotkey, now_ms());
-                        straight_to_command = true;
-                    }
-                    Session::RestartWake => {
-                        log::debug("voice: restarting wake listener after audio device change");
-                    }
-                    Session::Parked => {
-                        if !waits_for_key(crx) {
-                            return;
-                        }
-                        straight_to_command = true;
-                    }
-                    Session::Recover => {
-                        let delay = recovery_delay(failures);
-                        failures = failures.saturating_add(1);
-                        log::debug(&format!("voice: recovering microphone in {} ms (attempt {failures})", delay.as_millis()));
-                        tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Recovering microphone…").into(), hold: false }));
-                        match wait_for_recovery(crx, delay) {
-                            WaitEnd::Stop => return,
-                            WaitEnd::Command => straight_to_command = true,
-                            WaitEnd::Retry => {}
-                        }
-                    }
-                    Session::Stop => {
-                        log::debug("voice: worker stopped");
-                        return;
-                    }
-                }
-            }
-            Err(e) => {
-                let trouble = speech_trouble(&e, "SpeechRecognizer::new", t.debug);
-                tx.send(AppEvent::Voice(crate::voice::News::Trouble(trouble)));
-                if is_permission_error(&e) {
-                    if !waits_for_key(crx) {
-                        return;
-                    }
-                    straight_to_command = true;
-                } else {
-                    let delay = recovery_delay(failures);
-                    failures = failures.saturating_add(1);
-                    log::debug(&format!("voice: retrying recogniser init in {} ms (attempt {failures})", delay.as_millis()));
-                    match wait_for_recovery(crx, delay) {
-                        WaitEnd::Stop => return,
-                        WaitEnd::Command => straight_to_command = true,
-                        WaitEnd::Retry => {}
-                    }
-                }
-            }
-        }
-    }
-}
-
-/// Full offline `sherpa-onnx` loop: lightweight KWS wake-word monitoring,
-/// streaming ASR (+ optional VAD) for commands and questions, app control via
-/// `voice::apps`, and AI questions via HolmBar's existing AI chat pipeline.
-fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut SherpaEngine) {
-    let mut failures: u32 = 0;
-    let mut pcm = Vec::with_capacity(4096);
-    let mut listening = false;
-    let mut listen_started = std::time::Instant::now();
-    const MAX_LISTEN: Duration = Duration::from_secs(12);
-
-    loop {
-        match drain_ctrl(crx) {
-            CtrlState::Stop => {
-                log::debug("voice: sherpa-onnx worker stopped");
-                return;
-            }
-            CtrlState::Command => {
-                if let Err(e) = engine.ensure_asr() {
-                    log::debug(&format!("voice: failed to lazy-load ASR: {e}"));
-                    tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Speech recognition couldn't start.").into(), hold: false }));
-                    continue;
-                }
-                engine.reset_command();
-                engine.reset_wake();
-                listening = true;
-                listen_started = std::time::Instant::now();
-                tx.send(AppEvent::Voice(crate::voice::News::Listening));
-            }
-            CtrlState::AudioChanged | CtrlState::None => {}
-        }
-
-        let mut mic = match MicCapture::open() {
-            Ok(m) => {
-                failures = 0;
-                if !listening {
+        let outcome = if let Some(trouble) = precheck_trouble() {
+            tx.send(AppEvent::Voice(crate::voice::News::Trouble(trouble)));
+            Session::Recover
+        } else {
+            match SpeechRecognizer::new() {
+                Ok(rec) => {
                     crate::voice::set_status(crate::voice::VoiceStatus::Ready);
-                }
-                if t.debug && !listening {
-                    tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Voice is on").into(), hold: false }));
-                }
-                m
-            }
-            Err(e) => {
-                let delay = recovery_delay(failures);
-                failures = failures.saturating_add(1);
-                log::debug(&format!("voice: WASAPI mic open failed ({e}); retrying in {} ms", delay.as_millis()));
-                if failures == 1 {
-                    tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Recovering microphone…").into(), hold: false }));
-                } else {
-                    tx.send(AppEvent::Voice(crate::voice::News::Trouble(crate::voice::Trouble {
-                        text: tr("No microphone found.").into(),
-                        settings: SOUND_SETTINGS,
-                    })));
-                }
-                match wait_for_recovery(crx, delay) {
-                    WaitEnd::Stop => return,
-                    WaitEnd::Command => {
-                        listening = true;
-                        listen_started = std::time::Instant::now();
-                    }
-                    WaitEnd::Retry => {}
-                }
-                continue;
-            }
-        };
-
-        let mut got_audio = false;
-        loop {
-            match drain_ctrl(crx) {
-                CtrlState::Stop => return,
-                CtrlState::AudioChanged => {
-                    log::debug("voice: audio device changed; reopening WASAPI mic");
-                    break;
-                }
-                CtrlState::Command => {
-                    if let Err(e) = engine.ensure_asr() {
-                        log::debug(&format!("voice: failed to lazy-load ASR: {e}"));
-                        tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Speech recognition couldn't start.").into(), hold: false }));
+                    let mut st = VoiceState::waking();
+                    let outcome = session(crx, tx, &rec, &mut st, t, cancel_slot);
+                    let _ = rec.Close();
+                    if let Session::Done(said) = outcome {
+                        if matches!(show(crx, tx, said, &mut st), Showed::Stop) {
+                            return;
+                        }
+                        failures = 0;
                         continue;
                     }
-                    engine.reset_command();
-                    engine.reset_wake();
-                    listening = true;
-                    listen_started = std::time::Instant::now();
-                    log::debug("voice: hotkey started sherpa-onnx command session");
-                    tx.send(AppEvent::Voice(crate::voice::News::Listening));
+                    outcome
                 }
-                CtrlState::None => {}
-            }
-
-            if let Err(e) = mic.read_16k_mono(&mut pcm) {
-                log::debug(&format!("voice: mic read error ({e}); recovering"));
-                tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Recovering microphone…").into(), hold: false }));
-                break;
-            }
-
-            if !pcm.is_empty() {
-                if !got_audio {
-                    got_audio = true;
-                    log::debug(&format!("voice: receiving 16 kHz PCM audio ({} samples in first chunk)", pcm.len()));
+                Err(e) => {
+                    tx.send(AppEvent::Voice(crate::voice::News::Trouble(speech_trouble(&e, "SpeechRecognizer::new", t.debug))));
+                    Session::Recover
                 }
-                if !listening {
-                    if let Some(wake) = engine.accept_wake(&pcm) {
-                        log::debug("voice: sherpa-onnx wake word detected");
-                        if t.debug {
-                            tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Wake word detected").into(), hold: false }));
+            }
+        };
+        match outcome {
+            Session::Stop => return,
+            Session::RestartWake | Session::Done(_) => continue,
+            Session::Recover => {
+                if matches!(wait_for_recovery(crx, recovery_delay(failures)), WaitEnd::Stop) {
+                    return;
+                }
+                failures = failures.saturating_add(1);
+            }
+        }
+    }
+}
+
+fn say(tx: &EventSender, text: &str, hold: bool) {
+    tx.send(AppEvent::Voice(crate::voice::News::Said { text: text.into(), hold }));
+}
+
+/// Open and warm both models before starting capture. A first request mustn't
+/// lose words while the recognizer loads, or touch a null stream after a retry.
+fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut SherpaEngine) {
+    let mut failures = 0u32;
+    let mut pcm = Vec::with_capacity(4096);
+    let mut listener = Listener::default();
+    let mut answer: Option<Receiver<Result<String, String>>> = None;
+    'reopen: loop {
+        if drain_ctrl(crx) == CtrlState::Stop {
+            return;
+        }
+        if engine.ensure_asr().is_err() {
+            tx.send(AppEvent::Voice(crate::voice::News::Trouble(Trouble {
+                text: tr("Speech recognition couldn't start.").into(),
+                settings: SOUND_SETTINGS,
+            })));
+            if matches!(wait_for_recovery(crx, recovery_delay(failures)), WaitEnd::Stop) {
+                return;
+            }
+            failures = failures.saturating_add(1);
+            continue;
+        }
+        listener.reset(engine);
+        if let Ok(mut mic) = MicCapture::open() {
+            let mut last_packet = std::time::Instant::now();
+            let mut ready = false;
+            'capture: loop {
+                match drain_ctrl(crx) {
+                    CtrlState::Stop => return,
+                    CtrlState::AudioChanged => continue 'reopen,
+                    CtrlState::Command => {
+                        answer = None;
+                        listener.reset(engine);
+                    }
+                    CtrlState::None => {}
+                }
+                if let Some(reply) = answer.as_ref() {
+                    match reply.try_recv() {
+                        Ok(Ok(text)) => {
+                            say(tx, &text, true);
+                            answer = None;
                         }
-                        if commands::is_wake(&wake) || !wake.is_empty() {
-                            if let Err(e) = engine.ensure_asr() {
-                                log::debug(&format!("voice: failed to lazy-load ASR after wake word: {e}"));
-                                tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Speech recognition couldn't start.").into(), hold: false }));
-                                continue;
-                            }
-                            engine.reset_command();
-                            listening = true;
-                            listen_started = std::time::Instant::now();
+                        Ok(Err(error)) => {
+                            say(tx, &error, true);
+                            answer = None;
+                        }
+                        Err(TryRecvError::Disconnected) => {
+                            say(tx, tr("The provider had a problem. Try again later."), true);
+                            answer = None;
+                        }
+                        Err(TryRecvError::Empty) => {}
+                    }
+                }
+                if mic.read_16k_mono(&mut pcm).is_err() || last_packet.elapsed() > Duration::from_secs(3) {
+                    break;
+                }
+                if !pcm.is_empty() {
+                    if !ready {
+                        if t.debug || failures > 0 {
+                            say(tx, tr("Listening for Hey Eva"), false);
+                        }
+                        crate::voice::set_status(crate::voice::VoiceStatus::Ready);
+                        failures = 0;
+                        ready = true;
+                    }
+                    last_packet = std::time::Instant::now();
+                }
+                for chunk in pcm.chunks_mut(640) {
+                    match listener.feed(engine, chunk) {
+                        None => {}
+                        Some(Input::Listening) => {
+                            // A slow reply to an earlier question can't replace this session.
+                            answer = None;
                             tx.send(AppEvent::Voice(crate::voice::News::Listening));
                         }
-                    }
-                } else if let Some(transcript) = engine.accept_command(&pcm) {
-                    log::debug(&format!("voice: ASR session complete ({} chars)", transcript.len()));
-                    drop(mic);
-                    handle_sherpa_utterance(tx, t, engine, &transcript);
-                    listening = false;
-                    engine.reset_wake();
-                    break;
-                }
-            }
-
-            if listening && listen_started.elapsed() >= MAX_LISTEN {
-                let tail = engine.finish_and_take_asr();
-                listening = false;
-                if !tail.is_empty() {
-                    log::debug(&format!("voice: ASR session flushed on timeout ({} chars)", tail.len()));
-                    drop(mic);
-                    handle_sherpa_utterance(tx, t, engine, &tail);
-                    engine.reset_wake();
-                    break;
-                } else {
-                    log::debug("voice: ASR session timed out with empty transcript");
-                    tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("I didn't catch that").into(), hold: false }));
-                    if t.debug {
-                        tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Voice is on").into(), hold: false }));
+                        Some(Input::Repeat) => say(tx, &state::said_text(&Said::Missed), true),
+                        Some(Input::Request(words)) => {
+                            match drain_ctrl(crx) {
+                                CtrlState::None => {}
+                                CtrlState::Stop => return,
+                                _ => break 'capture,
+                            }
+                            tx.send(AppEvent::Voice(crate::voice::News::Processing));
+                            if let Some(cmd) = commands::parse(&words) {
+                                let said = act(crx, cmd);
+                                say(tx, &state::said_text(&said), false);
+                            } else {
+                                let (send, recv) = channel();
+                                answer = Some(recv);
+                                crate::net::spawn("voice ai", move || {
+                                    let _ = send.send(ask::ask_ai(&words));
+                                });
+                            }
+                        }
                     }
                 }
+                std::thread::sleep(Duration::from_millis(30));
             }
-
-            // Drain capture packets promptly during active speech while staying
-            // ultra-lightweight during idle wake-word monitoring.
-            let poll_ms = if listening { 15 } else { 40 };
-            std::thread::sleep(Duration::from_millis(poll_ms));
         }
+        if failures == 0 {
+            let trouble =
+                mic_consent_trouble().unwrap_or_else(|| Trouble { text: tr("Recovering microphone…").into(), settings: SOUND_SETTINGS });
+            tx.send(AppEvent::Voice(crate::voice::News::Trouble(trouble)));
+        }
+        if matches!(wait_for_recovery(crx, recovery_delay(failures)), WaitEnd::Stop) {
+            return;
+        }
+        failures = failures.saturating_add(1);
     }
 }
 
-/// Routes a completed `sherpa-onnx` transcript: open/close commands go to
-/// `voice::apps`; any other natural sentence or question goes through HolmBar's
-/// existing AI chat pipeline and displays the response directly on the notch.
-fn handle_sherpa_utterance(tx: &EventSender, t: Tuning, engine: &SherpaEngine, text: &str) {
-    if t.debug {
-        tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Processing command").into(), hold: false }));
+/// Never turn an unmatched app name into a chat question or a shell command.
+fn act(crx: &Receiver<Ctrl>, cmd: Command) -> Said {
+    let installed = if matches!(cmd, Command::Open(_)) { apps::installed() } else { Vec::new() };
+    let running = apps::running();
+    let inst_names: Vec<_> = installed.iter().map(|a| a.name.clone()).collect();
+    let inst_hints: Vec<_> = installed.iter().map(|a| a.hints.as_slice()).collect();
+    let run_names: Vec<_> = running.iter().map(|a| a.name.clone()).collect();
+    let run_hints: Vec<_> = running.iter().map(|a| a.hints.as_slice()).collect();
+    let outcome = apps::decide_with_hints(&cmd, &inst_names, &inst_hints, &run_names, &run_hints);
+    if drain_ctrl(crx) != CtrlState::None {
+        return Said::Missed;
     }
-    if let Some(cmd) = commands::parse(text) {
-        let installed = apps::installed();
-        let running = apps::running();
-        let inst_names: Vec<String> = installed.iter().map(|a| a.name.clone()).collect();
-        let inst_hints: Vec<&[String]> = installed.iter().map(|a| a.hints.as_slice()).collect();
-        let run_names: Vec<String> = running.iter().map(|a| a.name.clone()).collect();
-        let run_hints: Vec<&[String]> = running.iter().map(|a| a.hints.as_slice()).collect();
-        let outcome = apps::decide_with_hints(&cmd, &inst_names, &inst_hints, &run_names, &run_hints);
-        let outcome_kind = match &outcome {
-            apps::Outcome::Focus(_) => "focus",
-            apps::Outcome::Launch(_) => "launch",
-            apps::Outcome::Close(_) => "close",
-            apps::Outcome::Choose(_) => "choose",
-            apps::Outcome::NotFound => "not_found",
-        };
-        log::debug(&format!(
-            "voice: routing command ({}, outcome={outcome_kind}, installed={}, running={})",
-            if matches!(cmd, Command::Open(_)) { "open" } else { "close" },
-            installed.len(),
-            running.len()
-        ));
-        let (said, hold) = match outcome {
-            apps::Outcome::Focus(name) => {
-                let done = running.iter().find(|a| a.name == name).is_some_and(|a| { apps::focus(a); true });
-                (if done { Said::Opening(name) } else { Said::NotRunning }, false)
-            }
-            apps::Outcome::Launch(name) => {
-                let done = installed.iter().find(|a| a.name == name).is_some_and(|a| apps::launch(a));
-                (if done { Said::Opening(name) } else { Said::NotInstalled }, false)
-            }
-            apps::Outcome::Close(name) => {
-                let done = running.iter().find(|a| a.name == name).is_some_and(|a| apps::close_app(a) > 0);
-                (if done { Said::Closing(name) } else { Said::NotRunning }, false)
-            }
-            apps::Outcome::Choose(names) => (Said::Ambiguous(names), true),
-            apps::Outcome::NotFound => (
-                match cmd {
-                    Command::Open(_) => Said::NotInstalled,
-                    Command::Close(_) => Said::NotRunning,
-                },
-                false,
-            ),
-        };
-        tx.send(AppEvent::Voice(crate::voice::News::Said { text: state::said_text(&said), hold }));
-        return;
-    }
-
-    // Normal spoken question: dispatch on its own thread so the voice worker
-    // never blocks on network latency and immediately resumes wake-word monitoring.
-    let question = text.to_string();
-    let tx_ai = tx.clone();
-    log::debug(&format!("voice: routing {} chars to AI chat", question.len()));
-    tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Sending to AI…").into(), hold: true }));
-    let _ = engine; // TTS remains decoupled for future playback.
-    crate::net::spawn("voice ai", move || {
-        match ask::ask_ai(&question) {
-            Ok(reply) => {
-                tx_ai.send(AppEvent::Voice(crate::voice::News::Said { text: reply, hold: true }));
-            }
-            Err(err) => {
-                tx_ai.send(AppEvent::Voice(crate::voice::News::Said { text: err, hold: false }));
+    match outcome {
+        apps::Outcome::Focus(name) => {
+            act_open(&name, &installed, &running);
+            Said::Opening(name)
+        }
+        apps::Outcome::Launch(name) => {
+            if installed.iter().find(|a| a.name == name).is_some_and(apps::launch) {
+                Said::Opening(name)
+            } else {
+                Said::NotInstalled
             }
         }
-    });
-}
-
-/// Blocks until the key starts another try (true) or voice goes off (false).
-fn waits_for_key(crx: &Receiver<Ctrl>) -> bool {
-    loop {
-        match crx.recv() {
-            Ok(Ctrl::Command) => {
-                log::debug("voice: key pressed, trying again");
-                return true;
-            }
-            Ok(Ctrl::AudioChanged) => {
-                log::debug("voice: audio device changed while parked, retrying");
-                return true;
-            }
-            Ok(Ctrl::Stop) | Err(_) => {
-                log::debug("voice: worker stopped");
-                return false;
+        apps::Outcome::Close(name) => {
+            if running.iter().find(|a| a.name == name).is_some_and(|a| apps::close_app(a) > 0) {
+                Said::Closing(name)
+            } else {
+                Said::NotRunning
             }
         }
+        apps::Outcome::Choose(_) | apps::Outcome::NotFound => Said::Missed,
     }
 }
 
@@ -760,7 +574,7 @@ fn waits_for_key(crx: &Receiver<Ctrl>) -> bool {
 enum WakeEnd {
     /// Wake word heard on this recogniser: go straight to `command_round`.
     WakeWord,
-    /// Hotkey interrupted wake listening: start a fresh recogniser for the command.
+    /// The shortcut requested a fresh wake session.
     Hotkey,
     /// Audio devices changed: rebuild the recogniser on the new endpoint.
     AudioChanged,
@@ -768,7 +582,7 @@ enum WakeEnd {
     Stop,
 }
 
-/// One wake phase (unless skipped by the hotkey) followed by one command round
+/// One wake phase followed by one command round
 /// on a dedicated `SpeechRecognizer` instance.
 fn session(
     crx: &Receiver<Ctrl>,
@@ -776,28 +590,22 @@ fn session(
     rec: &SpeechRecognizer,
     st: &mut VoiceState,
     t: Tuning,
-    straight_to_command: bool,
     cancel_slot: &CancelSlot,
 ) -> Session {
-    if !straight_to_command {
-        match wake_phase(crx, tx, rec, st, t, cancel_slot) {
-            Ok(WakeEnd::WakeWord) => {}
-            Ok(WakeEnd::Hotkey) => return Session::RestartCommand,
-            Ok(WakeEnd::AudioChanged) => return Session::RestartWake,
-            Ok(WakeEnd::Stop) => return Session::Stop,
-            Err(e) => {
-                tx.send(AppEvent::Voice(crate::voice::News::Trouble(speech_trouble(&e, "wake_phase", t.debug))));
-                return if is_permission_error(&e) { Session::Parked } else { Session::Recover };
-            }
+    match wake_phase(crx, tx, rec, st, t, cancel_slot) {
+        Ok(WakeEnd::WakeWord) => {}
+        Ok(WakeEnd::Hotkey | WakeEnd::AudioChanged) => return Session::RestartWake,
+        Ok(WakeEnd::Stop) => return Session::Stop,
+        Err(e) => {
+            tx.send(AppEvent::Voice(crate::voice::News::Trouble(speech_trouble(&e, "wake_phase", t.debug))));
+            return Session::Recover;
         }
-    } else if t.debug {
-        tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Voice is on").into(), hold: false }));
     }
     match command_round(crx, tx, rec, st, t) {
         Round::Heard(said) => Session::Done(said),
-        Round::Trouble(trouble, permission) => {
+        Round::Trouble(trouble) => {
             tx.send(AppEvent::Voice(crate::voice::News::Trouble(trouble)));
-            if permission { Session::Parked } else { Session::Recover }
+            Session::Recover
         }
         Round::Stop => Session::Stop,
     }
@@ -865,22 +673,20 @@ fn wake_phase(
     }
 }
 
-/// Truly one of the wake words, at Low confidence or better — and at Rejected
-/// too when the self-test allows it. The constraint holds only wake phrases, so
-/// a result that matches one is the user calling, even when Windows is unsure
-/// of the made-up name.
+/// A rejected result never arms a command, even on the low setting.
 fn heard_wake(res: &SpeechRecognitionResult, low_wake: bool) -> bool {
-    let Ok(text) = res.Text() else { return false };
     let Ok(conf) = res.Confidence() else { return false };
-    let too_weak = conf == SpeechRecognitionConfidence::Rejected && !low_wake;
-    !too_weak && commands::is_wake(&text.to_string_lossy())
+    let good = conf == SpeechRecognitionConfidence::High
+        || conf == SpeechRecognitionConfidence::Medium
+        || (low_wake && conf == SpeechRecognitionConfidence::Low);
+    good && res.Status().is_ok_and(|s| s == SpeechRecognitionResultStatus::Success)
+        && res.Text().is_ok_and(|s| commands::is_wake(&s.to_string_lossy()))
 }
 
 /// What one command round came to.
 enum Round {
     Heard(Said),
-    /// Trouble plus whether it is a permanent permission/policy refusal.
-    Trouble(Trouble, bool),
+    Trouble(Trouble),
     Stop,
 }
 
@@ -898,12 +704,12 @@ fn command_round(crx: &Receiver<Ctrl>, tx: &EventSender, rec: &SpeechRecognizer,
     let run_names: Vec<String> = running.iter().map(|a| a.name.clone()).collect();
     let run_hints: Vec<&[String]> = running.iter().map(|a| a.hints.as_slice()).collect();
     if let Err(e) = compile_commands(rec, &inst_names, &run_names) {
-        return Round::Trouble(speech_trouble(&e, "CompileConstraintsAsync", t.debug), is_permission_error(&e));
+        return Round::Trouble(speech_trouble(&e, "CompileConstraintsAsync", t.debug));
     }
     let heard = match one_shot(crx, rec) {
         Ok(Some(res)) => res,
         Ok(None) => return Round::Stop,
-        Err(e) => return Round::Trouble(speech_trouble(&e, "RecognizeAsync", t.debug), is_permission_error(&e)),
+        Err(e) => return Round::Trouble(speech_trouble(&e, "RecognizeAsync", t.debug)),
     };
     if t.debug {
         debug_result(tx, &heard);
@@ -912,12 +718,16 @@ fn command_round(crx: &Receiver<Ctrl>, tx: &EventSender, rec: &SpeechRecognizer,
     let Some(cmd) = heard_command(&heard, &text) else {
         return Round::Heard(Said::Missed);
     };
-    if t.debug {
-        tx.send(AppEvent::Voice(crate::voice::News::Said { text: tr("Processing command").into(), hold: false }));
+    if drain_ctrl(crx) != CtrlState::None {
+        return Round::Heard(Said::Missed);
     }
+    tx.send(AppEvent::Voice(crate::voice::News::Processing));
     match apps::decide_with_hints(&cmd, &inst_names, &inst_hints, &run_names, &run_hints) {
         apps::Outcome::Focus(name) => {
-            let done = running.iter().find(|a| a.name == name).is_some_and(|a| { apps::focus(a); true });
+            let done = running.iter().find(|a| a.name == name).is_some_and(|a| {
+                apps::focus(a);
+                true
+            });
             Round::Heard(if done { Said::Opening(name) } else { Said::NotRunning })
         }
         apps::Outcome::Launch(name) => {
@@ -1010,6 +820,12 @@ fn choose(crx: &Receiver<Ctrl>, tx: &EventSender, rec: &SpeechRecognizer, names:
         debug_result(tx, &heard);
     }
     let text = heard.Text().map(|t| t.to_string_lossy()).unwrap_or_default();
+    if !heard.Status().is_ok_and(|s| s == SpeechRecognitionResultStatus::Success)
+        || !heard.Confidence().is_ok_and(|c| c == SpeechRecognitionConfidence::High || c == SpeechRecognitionConfidence::Medium)
+        || drain_ctrl(crx) != CtrlState::None
+    {
+        return Choice::Missed;
+    }
     // People answer with the bare name, or with "open Chrome" again.
     let query = commands::parse(&text).map_or(text.clone(), |cmd| match cmd {
         Command::Open(t) | Command::Close(t) => t,
@@ -1173,13 +989,13 @@ fn show_stops_when_channel_disconnects_and_restarts_on_hotkey() {
     let (tx, rx) = channel();
     drop(tx);
     let mut st = VoiceState::waking();
-    st = state::step(&st, &Ev::Hotkey, 100);
+    st = state::step(&st, &Ev::Wake, 100);
     assert!(matches!(show(&rx, &ev_tx, Said::Opening("App".into()), &mut st), Showed::Stop));
 
     let (tx2, rx2) = channel();
     tx2.send(Ctrl::Command).unwrap();
     let mut st2 = VoiceState::waking();
-    st2 = state::step(&st2, &Ev::Hotkey, 100);
+    st2 = state::step(&st2, &Ev::Wake, 100);
     assert!(matches!(show(&rx2, &ev_tx, Said::Opening("App".into()), &mut st2), Showed::Command));
 }
 
@@ -1188,7 +1004,7 @@ fn repeated_wake_command_cycles_keep_working() {
     let mut st = VoiceState::waking();
     let mut t = 1_000u64;
     for _ in 0..12 {
-        st = state::step(&st, &Ev::Hotkey, t);
+        st = state::step(&st, &Ev::Wake, t);
         assert_eq!(st.phase, Phase::Listening);
         st = state::step(&st, &Ev::Heard(Said::Opening("Notepad".into())), t + 100);
         assert_eq!(st.phase, Phase::Showing(Said::Opening("Notepad".into())));
@@ -1252,6 +1068,6 @@ fn voice_live_recognises() {
     let res = rec.RecognizeAsync().expect("RecognizeAsync starts").join().expect("recognition returns a result");
     let status = res.Status().expect("a status");
     assert_eq!(status, SpeechRecognitionResultStatus::Success, "recognition ran (say a wake word to hear it matched)");
-    println!("speech recognised: status={status:?}, text={:?}", res.Text().map(|t| t.to_string_lossy()));
+    println!("speech recognised: status={status:?}");
     let _ = rec.Close();
 }

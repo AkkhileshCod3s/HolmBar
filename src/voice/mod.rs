@@ -5,6 +5,7 @@ pub mod ask;
 pub mod audio;
 pub mod commands;
 pub mod engine;
+mod listener;
 pub mod sherpa;
 pub mod state;
 
@@ -15,6 +16,7 @@ use std::sync::{Mutex, OnceLock};
 pub enum News {
     /// A command round has begun: the island shows "Listening…".
     Listening,
+    Processing,
     /// A round said something; `hold` keeps it up while the worker waits for
     /// an answer (choosing between apps) instead of for `SHOW_MS`.
     Said { text: String, hold: bool },
@@ -42,6 +44,7 @@ pub enum VoiceStatus {
     Ready,
     /// Listening for a spoken command.
     Listening,
+    Processing,
     /// Stopped or blocked by an error.
     Trouble(String),
 }

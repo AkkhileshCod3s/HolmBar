@@ -64,8 +64,6 @@ pub enum Ev {
     Enabled(bool),
     /// A wake word was understood (phase A).
     Wake,
-    /// The voice key was pressed; it skips phase A.
-    Hotkey,
     /// A round of recognition ended.
     Heard(Said),
     /// The result has been shown long enough.
@@ -83,13 +81,11 @@ pub fn step(s: &VoiceState, ev: &Ev, now_ms: u64) -> VoiceState {
             phase: Phase::Listening,
             wake_blocked_until: now_ms + WAKE_DEBOUNCE_MS,
         },
-        (Phase::Waking, Ev::Hotkey) => held(Phase::Listening),
         (Phase::Listening, Ev::Heard(Said::Ambiguous(_))) => held(Phase::Choosing),
         // Still no single name the second time round: give up politely.
         (Phase::Choosing, Ev::Heard(Said::Ambiguous(_))) => held(Phase::Showing(Said::Missed)),
         (Phase::Listening | Phase::Choosing, Ev::Heard(said)) => held(Phase::Showing(said.clone())),
         (Phase::Showing(_), Ev::Shown) => held(Phase::Waking),
-        (Phase::Showing(_), Ev::Hotkey) => held(Phase::Listening),
         _ => s.clone(),
     }
 }
@@ -102,7 +98,7 @@ pub fn said_text(said: &Said) -> String {
         Said::Ambiguous(names) => trf("Which one? {}", &[&names.join(", ")]),
         Said::NotInstalled => tr("Application not found. Please check the application name or install it first.").into(),
         Said::NotRunning => tr("This application is not currently running.").into(),
-        Said::Missed => tr("I didn't catch that").into(),
+        Said::Missed => tr("Please repeat, starting with “Hey Eva”.").into(),
     }
 }
 
@@ -149,7 +145,7 @@ mod tests {
     fn silence_gives_i_didnt_catch_that() {
         let s = step(&woke(0), &Ev::Heard(Said::Missed), LISTEN_SILENCE_MS);
         assert_eq!(s.phase, Phase::Showing(Said::Missed));
-        assert_eq!(said_text(&Said::Missed), "I didn't catch that");
+        assert_eq!(said_text(&Said::Missed), "Please repeat, starting with “Hey Eva”.");
     }
 
     #[test]
@@ -166,13 +162,6 @@ mod tests {
     }
 
     #[test]
-    fn the_key_skips_the_wake_word_and_cuts_the_result_short() {
-        assert_eq!(step(&VoiceState::waking(), &Ev::Hotkey, 0).phase, Phase::Listening);
-        let showing = step(&woke(0), &Ev::Heard(Said::Closing("chrome".into())), 100);
-        assert_eq!(step(&showing, &Ev::Hotkey, 500).phase, Phase::Listening);
-    }
-
-    #[test]
     fn off_means_no_state_moves_until_it_comes_back_on() {
         let states = [
             VoiceState::waking(),
@@ -183,7 +172,7 @@ mod tests {
         let off = VoiceState { phase: Phase::Idle, wake_blocked_until: 0 };
         for s in states.iter().map(|s| step(s, &Ev::Enabled(false), 0)) {
             assert_eq!(s, off);
-            for ev in [Ev::Wake, Ev::Hotkey, Ev::Heard(Said::Missed), Ev::Shown] {
+            for ev in [Ev::Wake, Ev::Heard(Said::Missed), Ev::Shown] {
                 assert_eq!(step(&s, &ev, 500), off, "{ev:?} while off");
             }
         }

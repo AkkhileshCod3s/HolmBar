@@ -586,7 +586,7 @@ impl App {
         let p = self.cfg.current.popups.clone();
         let hwnd = self.hwnd();
         let t = &self.cfg.current.taskbar;
-        if p.volume || p.mic || (t.enabled && t.mic) {
+        if p.volume || p.mic || self.cfg.current.voice.enabled || (t.enabled && t.mic) {
             if self.audio.is_none() {
                 self.audio = AudioWatch::new(self.tx.clone())
                     .inspect_err(|e| log::debug(&format!("audio watch failed: {e}")))
@@ -645,6 +645,7 @@ impl App {
         };
         let want = (v.debug, v.wake_confidence == crate::config::WakeConfidence::Low);
         if v.enabled && self.voice.as_ref().is_none_or(|w| !w.is_alive() || w.tuning() != (want.0, want.1, &paths)) {
+            self.voice = None;
             self.voice = Some(crate::voice::engine::VoiceWatch::start(self.tx.clone(), v.debug, want.1, paths));
             crate::settings::window::refresh();
         } else if !v.enabled && self.voice.is_some() {
@@ -1661,8 +1662,17 @@ impl App {
                 log::debug(&format!("config.toml: {e}"));
                 self.push_popup(PopupKind::Error(e.to_string()));
             }
+            AppEvent::Voice(_) if self.voice.is_none() => {}
             AppEvent::Voice(n) => {
+                // While a tab is open, retain only the latest result. Never
+                // replay a stale "Listening" or "Processing" on collapse.
+                self.waiting.retain(|k| !matches!(k, PopupKind::Voice { .. }));
+                let completed = matches!(&n, crate::voice::News::Said { .. } | crate::voice::News::Trouble(_));
                 let k = match n {
+                    crate::voice::News::Processing => {
+                        crate::voice::set_status(crate::voice::VoiceStatus::Processing);
+                        PopupKind::Voice { text: tr("Processing command").into(), hold: true, link: None }
+                    }
                     crate::voice::News::Listening => {
                         crate::voice::set_status(crate::voice::VoiceStatus::Listening);
                         PopupKind::Voice { text: tr("Listening…").into(), hold: true, link: None }
@@ -1679,7 +1689,11 @@ impl App {
                     }
                 };
                 crate::settings::window::refresh();
-                self.push_popup(k);
+                if completed && self.size == SizeClass::Expanded && allows_island_action(self.paused, self.presence) {
+                    self.waiting.push(k);
+                } else {
+                    self.push_popup(k);
+                }
             }
             AppEvent::AudioDeviceChanged => {
                 if let Some(a) = &mut self.audio {
@@ -2395,6 +2409,7 @@ impl App {
                                     kws_model_dir: vcfg.kws_model_dir.clone(),
                                     asr_model_dir: vcfg.asr_model_dir.clone(),
                                 };
+                                self.voice = None;
                                 let fresh = crate::voice::engine::VoiceWatch::start(
                                     self.tx.clone(),
                                     vcfg.debug,
