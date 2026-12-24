@@ -297,7 +297,7 @@ impl Level {
     pub fn apply(&mut self, samples: &mut [f32]) {
         for sample in samples {
             let input = if sample.is_finite() { *sample } else { 0.0 };
-            self.high = 0.97 * (self.high + input - self.previous);
+            self.high = 0.985 * (self.high + input - self.previous);
             self.previous = input;
             self.peak = (self.peak * 0.9998).max(self.high.abs());
             *sample = self.high * (0.45 / self.peak.max(0.075));

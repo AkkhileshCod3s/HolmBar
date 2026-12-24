@@ -77,7 +77,7 @@ impl HardwareProfile {
             has_avx2,
             tier,
             prefer_int8_asr,
-            // Wake-word monitoring stays lightweight (1 thread, int8 preferred) on every PC.
+            // Wake-word monitoring uses one thread on every PC.
             kws_threads: 1,
             asr_threads,
             max_active_paths,
@@ -143,7 +143,7 @@ impl SherpaPaths {
         if let Some(dir) = dll.parent() {
             let ort = dir.join("onnxruntime.dll");
             if !ort.is_file() {
-                log::debug(&format!("voice: onnxruntime.dll not found next to {}", dll.display()));
+                return Err("missing onnxruntime.dll".into());
             }
         }
         let kws = self.kws_dir();
@@ -313,6 +313,7 @@ struct Api {
     create_kws: unsafe extern "C" fn(*const KeywordSpotterConfig) -> *mut c_void,
     destroy_kws: unsafe extern "C" fn(*mut c_void),
     create_kws_stream: unsafe extern "C" fn(*mut c_void) -> *mut c_void,
+    command_stream: unsafe extern "C" fn(*mut c_void, *const c_char) -> *mut c_void,
     is_kws_ready: unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_int,
     decode_kws: unsafe extern "C" fn(*mut c_void, *mut c_void),
     get_kws_result: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut KeywordResult,
@@ -357,12 +358,14 @@ impl Api {
         let flags = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS;
         let lib = unsafe { LoadLibraryExW(&wide, None, flags) }
             .map_err(|e| format!("LoadLibraryExW failed for {}: {e}", dll.display()))?;
-        unsafe {
+        // Keep ownership on all error paths, including missing symbols.
+        let result = (|| unsafe {
             Ok(Self {
                 lib,
                 create_kws: load_sym(lib, c"SherpaOnnxCreateKeywordSpotter")?,
                 destroy_kws: load_sym(lib, c"SherpaOnnxDestroyKeywordSpotter")?,
                 create_kws_stream: load_sym(lib, c"SherpaOnnxCreateKeywordStream")?,
+                command_stream: load_sym(lib, c"SherpaOnnxCreateKeywordStreamWithKeywords")?,
                 is_kws_ready: load_sym(lib, c"SherpaOnnxIsKeywordStreamReady")?,
                 decode_kws: load_sym(lib, c"SherpaOnnxDecodeKeywordStream")?,
                 get_kws_result: load_sym(lib, c"SherpaOnnxGetKeywordResult")?,
@@ -381,7 +384,11 @@ impl Api {
                 reset_rec_stream: load_sym(lib, c"SherpaOnnxOnlineStreamReset")?,
                 destroy_stream: load_sym(lib, c"SherpaOnnxDestroyOnlineStream")?,
             })
+        })();
+        if result.is_err() {
+            unsafe { let _ = FreeLibrary(lib); }
         }
+        result
     }
 }
 
@@ -433,6 +440,8 @@ pub struct SherpaEngine {
     asr_tokens: PathBuf,
     kws: *mut c_void,
     kws_stream: *mut c_void,
+    hints_stream: *mut c_void,
+    verb_stream: *mut c_void,
     rec: *mut c_void,
     rec_stream: *mut c_void,
 }
@@ -440,8 +449,7 @@ pub struct SherpaEngine {
 
 impl SherpaEngine {
     /// Attempts to load `sherpa-onnx-c-api.dll` and initialise lightweight KWS.
-    /// The larger streaming ASR model is loaded lazily on first activation so
-    /// HolmBar startup stays fast and idle RAM/CPU stay minimal.
+    /// The worker loads ASR separately before it starts capture.
     pub fn try_load(paths: &SherpaPaths) -> Result<Self, String> {
         paths.validate()?;
         let hw = HardwareProfile::detect();
@@ -451,22 +459,21 @@ impl SherpaEngine {
         ));
 
         let dll = paths.dll_path();
-        log::debug(&format!("voice: loading {}", dll.display()));
         let api = Api::load(&dll)?;
         log::debug("voice: sherpa-onnx DLL loaded");
 
-        // Always keep wake-word monitoring lightweight: prefer int8 and 1 CPU thread.
+        // The small wake model still runs on a single thread.
         let kws_dir = paths.kws_dir();
-        let kws_enc = find_onnx_adaptive(&kws_dir, "encoder", true)
+        let kws_enc = find_onnx_adaptive(&kws_dir, "encoder", hw.prefer_int8_asr)
             .ok_or_else(|| format!("missing KWS encoder in {}", kws_dir.display()))?;
-        let kws_dec = find_onnx_adaptive(&kws_dir, "decoder", true)
+        let kws_dec = find_onnx_adaptive(&kws_dir, "decoder", hw.prefer_int8_asr)
             .ok_or_else(|| format!("missing KWS decoder in {}", kws_dir.display()))?;
-        let kws_join = find_onnx_adaptive(&kws_dir, "joiner", true)
+        let kws_join = find_onnx_adaptive(&kws_dir, "joiner", hw.prefer_int8_asr)
             .ok_or_else(|| format!("missing KWS joiner in {}", kws_dir.display()))?;
         let kws_tokens = kws_dir.join("tokens.txt");
         // The old bundle contains unrelated wake phrases. Supply only Eva,
         // encoded with the English Zipformer vocabulary, even after an update.
-        let keywords = "▁HE Y ▁E V A @eva\n▁HE Y ▁A V A @eva\n";
+        let keywords = "▁HE Y ▁E V A @eva\n▁HE Y ▁I V A @eva\n";
 
         let asr_dir = paths.asr_dir();
         let asr_tokens = asr_dir.join("tokens.txt");
@@ -503,11 +510,11 @@ impl SherpaEngine {
                 t_one_ctc: SingleModelConfig { model: ptr::null() },
                 kaldi: KaldiModelConfig { model_dir: ptr::null() },
             },
-            max_active_paths: hw.max_active_paths,
+            max_active_paths: 12,
             num_trailing_blanks: 1,
 
-            keywords_score: 3.5,
-            keywords_threshold: 0.08,
+            keywords_score: 3.2,
+            keywords_threshold: 0.025,
             keywords_file: ptr::null(),
             keywords_buf: keywords.as_ptr().cast(),
             keywords_buf_size: keywords.len() as c_int,
@@ -521,7 +528,16 @@ impl SherpaEngine {
             unsafe { (api.destroy_kws)(kws) };
             return Err("SherpaOnnxCreateKeywordStream returned null".into());
         }
-        log::debug("voice: KWS ready (score=3.5, threshold=0.08; ASR will lazy-load on first activation)");
+        // Acoustic hints run only after wake and never authorize an action alone.
+        let hints = c"▁O P EN ▁ CH RO ME :4 #0.04 @chrome/▁C LO SE ▁ CH RO ME :4 #0.04 @chrome/\
+                       ▁ CH RO ME :5 #0.04 @chrome/▁C H RO ME :5 #0.04 @chrome/\
+                       ▁NOT E P AD :5 #0.04 @notepad/▁NO T P AD :5 #0.04 @notepad/\
+                       ▁NO T E P AD :5 #0.04 @notepad/▁C AL C UL AT OR :4 #0.06 @calculator";
+        let hints_stream = unsafe { (api.command_stream)(kws, hints.as_ptr()) };
+        // Detect the next verb independently so the app-name reset can't eat it.
+        let verbs = c"▁COL D O :5 #0.04 @khol/▁BA NG AR O :5 #0.04 @band/\
+                       ▁K H OL ▁DO :5 #0.04 @khol/▁BA ND ▁K AR O :5 #0.04 @band";
+        let verb_stream = unsafe { (api.command_stream)(kws, verbs.as_ptr()) };
 
         Ok(Self {
             api,
@@ -530,6 +546,8 @@ impl SherpaEngine {
             asr_tokens,
             kws,
             kws_stream,
+            hints_stream,
+            verb_stream,
             rec: ptr::null_mut(),
             rec_stream: ptr::null_mut(),
         })
@@ -550,7 +568,7 @@ impl SherpaEngine {
             hw.max_active_paths,
         )
         .or_else(|first_err| {
-            log::debug(&format!("voice: preferred ASR model failed ({first_err}); trying fallback precision"));
+            log::debug("voice: preferred ASR model failed; trying fallback precision");
             let alt = !hw.prefer_int8_asr;
             let has_alt = find_onnx_variant(&self.asr_dir, "encoder", alt).is_some()
                 && find_onnx_variant(&self.asr_dir, "decoder", alt).is_some()
@@ -591,6 +609,14 @@ impl SherpaEngine {
         let c_asr_join = cstr_path(&asr_join)?;
         let c_asr_tokens = cstr_path(asr_tokens)?;
 
+        // Pre-tokenized English Zipformer hints keep uncommon application names
+        // in the beam. Only use vocabulary present in this model.
+        let hints = "▁HE Y ▁E V A\n▁OPEN ▁ CH RO ME\n▁C LO SE ▁ CH RO ME\n▁OPEN ▁NOT E P AD\n\
+                     ▁ CH RO ME\n▁C LO SE\n▁NOT E P AD\n▁C AL C UL AT OR\n▁SP O TI F Y\n▁ ED GE\n▁FI RE F O X\n\
+                     ▁EX CE L\n▁OUT L OOK\n▁DIS C OR D\n▁K H OL ▁DO\n▁BA ND ▁K AR O\n";
+        let vocab = std::fs::read_to_string(asr_tokens).map_err(|_| "Unreadable ASR tokens")?;
+        let tokens: std::collections::HashSet<_> = vocab.lines().filter_map(|l| l.split_whitespace().next()).collect();
+        let hints = hints.lines().filter(|line| line.split_whitespace().all(|t| tokens.contains(t))).collect::<Vec<_>>().join("\n");
         let rec_cfg = OnlineRecognizerConfig {
             feat_config: FeatureConfig { sample_rate: 16_000, feature_dim: 80 },
             model_config: OnlineModelConfig {
@@ -614,22 +640,21 @@ impl SherpaEngine {
                 t_one_ctc: SingleModelConfig { model: ptr::null() },
                 kaldi: KaldiModelConfig { model_dir: ptr::null() },
             },
-            // modified_beam_search uses `max_active_paths` and handles fast,
-            // co-articulated English speech far more accurately than greedy_search.
+            // Keep alternatives around long enough for application hints to help.
             decoding_method: c"modified_beam_search".as_ptr(),
-            max_active_paths,
+            max_active_paths: max_active_paths * 2,
             enable_endpoint: 1,
             rule1_min_trailing_silence: 3.0,
             rule2_min_trailing_silence: 1.3,
             rule3_min_utterance_length: 20.0,
             hotwords_file: ptr::null(),
-            hotwords_score: 1.5,
+            hotwords_score: 2.8,
             ctc_fst_decoder_config: OnlineCtcFstDecoderConfig { graph: ptr::null(), max_active: 3000 },
             rule_fsts: ptr::null(),
             rule_fars: ptr::null(),
             blank_penalty: 0.0,
-            hotwords_buf: ptr::null(),
-            hotwords_buf_size: 0,
+            hotwords_buf: hints.as_ptr().cast(),
+            hotwords_buf_size: hints.len() as c_int,
             hr: HomophoneReplacerConfig {
                 dict_dir: ptr::null(),
                 lexicon: ptr::null(),
@@ -650,12 +675,25 @@ impl SherpaEngine {
     /// Feeds 16 kHz mono samples into the lightweight keyword spotter.
     /// Returns the detected wake phrase if one fired.
     pub fn accept_wake(&mut self, samples: &[f32]) -> Option<String> {
-        unsafe {
-            (self.api.accept_waveform)(self.kws_stream, 16_000, samples.as_ptr(), samples.len() as c_int);
-            while (self.api.is_kws_ready)(self.kws, self.kws_stream) != 0 {
-                (self.api.decode_kws)(self.kws, self.kws_stream);
+        self.spot(self.kws_stream, samples)
+    }
+
+    pub fn accept_hints(&mut self, samples: &[f32], hints: &mut Vec<String>) {
+        for stream in [self.hints_stream, self.verb_stream] {
+            if !stream.is_null() && let Some(hint) = self.spot(stream, samples)
+                && hint != "eva" && !hints.contains(&hint) {
+                hints.push(hint);
             }
-            let res = (self.api.get_kws_result)(self.kws, self.kws_stream);
+        }
+    }
+
+    fn spot(&mut self, stream: *mut c_void, samples: &[f32]) -> Option<String> {
+        unsafe {
+            (self.api.accept_waveform)(stream, 16_000, samples.as_ptr(), samples.len() as c_int);
+            while (self.api.is_kws_ready)(self.kws, stream) != 0 {
+                (self.api.decode_kws)(self.kws, stream);
+            }
+            let res = (self.api.get_kws_result)(self.kws, stream);
             if res.is_null() {
                 return None;
             }
@@ -666,7 +704,7 @@ impl SherpaEngine {
             };
             (self.api.destroy_kws_result)(res);
             if !text.is_empty() {
-                (self.api.reset_kws_stream)(self.kws, self.kws_stream);
+                (self.api.reset_kws_stream)(self.kws, stream);
                 Some(text)
             } else {
                 None
@@ -690,7 +728,7 @@ impl SherpaEngine {
             self.flush_tail_and_decode();
             let text = self.take_asr_text();
             self.reset_command();
-            (!text.is_empty()).then_some(text)
+            Some(text)
         }
     }
 
@@ -705,17 +743,6 @@ impl SherpaEngine {
                 (self.api.decode_rec)(self.rec, self.rec_stream);
             }
         }
-    }
-
-    /// Flushes any trailing buffered audio frames through the ASR decoder and
-    /// returns the final transcript before resetting the stream.
-    pub fn finish_and_take_asr(&mut self) -> String {
-        unsafe {
-            self.flush_tail_and_decode();
-        }
-        let text = self.take_asr_text();
-        self.reset_command();
-        text
     }
 
     /// Returns any partial or final transcript currently held in the ASR stream.
@@ -735,20 +762,38 @@ impl SherpaEngine {
         }
     }
 
-    /// Resets the streaming ASR state cleanly between requests.
+    /// Use new feature buffers to keep prior audio out of the next transcript.
     pub fn reset_command(&mut self) {
         if self.rec.is_null() || self.rec_stream.is_null() {
             return;
         }
         unsafe {
-            (self.api.reset_rec_stream)(self.rec, self.rec_stream);
+            let next = (self.api.create_rec_stream)(self.rec);
+            if !next.is_null() {
+                (self.api.destroy_stream)(self.rec_stream);
+                self.rec_stream = next;
+            } else {
+                (self.api.reset_rec_stream)(self.rec, self.rec_stream);
+            }
         }
     }
 
     /// Resets the keyword spotter stream.
     pub fn reset_wake(&mut self) {
         unsafe {
-            (self.api.reset_kws_stream)(self.kws, self.kws_stream);
+            let next = (self.api.create_kws_stream)(self.kws);
+            if !next.is_null() {
+                (self.api.destroy_stream)(self.kws_stream);
+                self.kws_stream = next;
+            } else {
+                (self.api.reset_kws_stream)(self.kws, self.kws_stream);
+            }
+            if !self.hints_stream.is_null() {
+                (self.api.reset_kws_stream)(self.kws, self.hints_stream);
+            }
+            if !self.verb_stream.is_null() {
+                (self.api.reset_kws_stream)(self.kws, self.verb_stream);
+            }
         }
     }
 }
@@ -761,6 +806,12 @@ impl Drop for SherpaEngine {
             }
             if !self.rec.is_null() {
                 (self.api.destroy_rec)(self.rec);
+            }
+            if !self.hints_stream.is_null() {
+                (self.api.destroy_stream)(self.hints_stream);
+            }
+            if !self.verb_stream.is_null() {
+                (self.api.destroy_stream)(self.verb_stream);
             }
             if !self.kws_stream.is_null() {
                 (self.api.destroy_stream)(self.kws_stream);
@@ -775,6 +826,18 @@ impl Drop for SherpaEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "run the test executable beside the unpacked portable voice directory"]
+    fn portable_voice_starts() {
+        assert!(crate::config::parse("").unwrap().voice.enabled);
+        assert!(!crate::config::parse("[voice]\nenabled = false").unwrap().voice.enabled);
+        let paths = SherpaPaths::default();
+        assert_eq!(paths.root(), beside_exe().join("voice"));
+        let mut engine = SherpaEngine::try_load(&paths).unwrap();
+        engine.ensure_asr().unwrap();
+        assert!(!engine.hints_stream.is_null() && !engine.verb_stream.is_null());
+    }
 
     #[test]
     fn portable_layouts_and_partial_upgrades_resolve_as_one_bundle() {
