@@ -10,7 +10,7 @@ use windows::Win32::Media::Audio::{
 const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoCreateInstance, CoTaskMemFree};
 
-/// Target sample rate expected by sherpa-onnx KWS, ASR, and Silero VAD models.
+/// Target sample rate expected by sherpa-onnx KWS and ASR models.
 pub const TARGET_SAMPLE_RATE: u32 = 16_000;
 /// Half-width of the windowed-sinc anti-aliasing FIR kernel (total taps = 2 * HALF_TAPS + 1).
 const HALF_TAPS: usize = 8;
@@ -54,6 +54,10 @@ impl MicCapture {
             }
             let fmt = *fmt_ptr;
             let is_float = is_ieee_float(fmt_ptr);
+            if fmt.nChannels == 0 || fmt.nSamplesPerSec == 0 || !matches!(fmt.wBitsPerSample, 16 | 24 | 32) {
+                CoTaskMemFree(Some(fmt_ptr.cast()));
+                return Err("unsupported microphone format".into());
+            }
 
             // 500 ms buffer in 100 ns units prevents dropped frames during CPU
             // inference spikes or first-time ASR model loading.
@@ -169,7 +173,6 @@ impl MicCapture {
             0.90
         };
 
-        let hist_len = self.history.len();
         self.scratch.clear();
         self.scratch.extend_from_slice(&self.history);
         self.scratch.extend_from_slice(input);
@@ -213,7 +216,6 @@ impl MicCapture {
         self.history.clear();
         self.history.extend_from_slice(&self.scratch[dropped..]);
         self.resample_pos = pos - dropped as f64;
-        let _ = hist_len;
     }
 }
 
@@ -265,6 +267,12 @@ unsafe fn decode_mono(
             let sum: f32 = frame.iter().map(|&s| s as f32 / 32768.0).sum();
             out.push((sum * inv_ch).clamp(-1.0, 1.0));
         }
+    } else if bits_per_sample == 24 {
+        let bytes = unsafe { std::slice::from_raw_parts(data_ptr, frames * channels * 3) };
+        for frame in bytes.chunks_exact(channels * 3) {
+            let sum = frame.chunks_exact(3).map(|b| i32::from_le_bytes([0, b[0], b[1], b[2]]) as f32).sum::<f32>();
+            out.push(sum * inv_ch / 2_147_483_648.0);
+        }
     } else if bits_per_sample == 32 {
         let samples = unsafe { std::slice::from_raw_parts(data_ptr.cast::<i32>(), frames * channels) };
         for frame in samples.chunks_exact(channels) {
@@ -274,4 +282,39 @@ unsafe fn decode_mono(
     } else {
         out.extend(std::iter::repeat_n(0.0f32, frames));
     }
+}
+
+/// Remove DC and low fan rumble before both decoders. Smooth the gain over
+/// syllables and cap it so a quiet room doesn't become full-volume hiss.
+#[derive(Default)]
+pub struct Level {
+    previous: f32,
+    high: f32,
+    peak: f32,
+}
+
+impl Level {
+    pub fn apply(&mut self, samples: &mut [f32]) {
+        for sample in samples {
+            let input = if sample.is_finite() { *sample } else { 0.0 };
+            self.high = 0.97 * (self.high + input - self.previous);
+            self.previous = input;
+            self.peak = (self.peak * 0.9998).max(self.high.abs());
+            *sample = self.high * (0.45 / self.peak.max(0.075));
+        }
+    }
+}
+
+#[test]
+fn packed_stereo_and_extreme_levels_stay_in_range() {
+    let bytes = [0u8, 0, 128, 0, 0, 128, 255, 255, 127, 255, 255, 127];
+    let mut out = Vec::new();
+    unsafe { decode_mono(bytes.as_ptr(), 2, 2, 24, false, &mut out) };
+    assert_eq!(out[0], -1.0);
+    assert!(out[1] > 0.999);
+    out.push(f32::NAN);
+    out.extend([0.0; 512]);
+    Level::default().apply(&mut out);
+    assert!(out.iter().all(|s| s.abs() < 0.46));
+    assert!(out.last().unwrap().abs() < 0.001);
 }

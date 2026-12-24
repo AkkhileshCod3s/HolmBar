@@ -18,7 +18,7 @@ use crate::search::shell::app_list;
 use crate::taskbar::icons::shell_name;
 use crate::taskbar::pins::{entry_for_window, invoke_item, launch_app};
 use crate::taskbar::tasks::{TaskWindow, window_key};
-use crate::taskbar::winwatch::{activate, close, enum_tasks};
+use crate::taskbar::winwatch::{activate, enum_tasks, process_of, request_close};
 use crate::voice::commands::{Command, Match, best_match_with_hints, normalise};
 
 /// Safe allowlist of built-in Windows apps used as fallback when discovery
@@ -153,7 +153,7 @@ fn app_name_for(w: &TaskWindow) -> String {
     if let Some(stem) = exe_stem(&w.exe) {
         return stem;
     }
-    w.title.clone()
+    String::new()
 }
 
 /// Strips quotes and trailing icon indices (e.g. `",0"`) from a registry path string.
@@ -177,7 +177,9 @@ fn clean_exe_path(raw: &str) -> Option<PathBuf> {
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("exe"));
-    (is_exe && path.is_file()).then_some(path)
+    let stem = path.file_stem()?.to_string_lossy().to_ascii_lowercase();
+    let helper = ["unins", "uninstall", "setup", "update"].iter().any(|p| stem.starts_with(p));
+    (is_exe && !helper && path.is_absolute() && path.is_file()).then_some(path)
 }
 
 /// Reads a `REG_SZ` / `REG_EXPAND_SZ` value from an open registry key.
@@ -428,7 +430,7 @@ pub fn running() -> Vec<RunningApp> {
     let mut groups: HashMap<String, RunningApp> = HashMap::new();
 
     for w in enum_tasks() {
-        if w.title.trim().is_empty() || is_own_window(w.hwnd) || is_protected_process(&w.exe) {
+        if w.title.trim().is_empty() || w.exe.is_empty() || is_own_window(w.hwnd) || is_protected_process(&w.exe) {
             continue;
         }
         let key = window_key(&w);
@@ -513,7 +515,21 @@ pub fn launch(app: &AppEntry) -> bool {
         LaunchTarget::Builtin(target) => {
             // Only targets from our own static BUILTIN_APPS allowlist are accepted.
             if BUILTIN_APPS.iter().any(|(_, t)| t == target) {
-                invoke_item(target)
+                // Bare file names and protocol URIs are not shell item paths.
+                let path = match *target {
+                    "ms-settings:" | "ms-screenclip:" => target.to_string(),
+                    "explorer.exe" => {
+                        let Some(dir) = std::env::var_os("SystemRoot") else { return false };
+                        PathBuf::from(dir).join("explorer.exe").to_string_lossy().into_owned()
+                    }
+                    exe => {
+                        let name = if exe == "powershell.exe" { r"WindowsPowerShell1.0\powershell.exe" } else { exe };
+                        let Some(path) = crate::controls::system::system32(name) else { return false };
+                        path
+                    }
+                };
+                use windows::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+                unsafe { ShellExecuteW(None, windows::core::w!("open"), &HSTRING::from(path), None, None, SW_SHOWNORMAL).0 as isize > 32 }
             } else {
                 false
             }
@@ -536,15 +552,36 @@ pub fn focus(app: &RunningApp) {
 /// terminates forcefully, never closes critical Windows processes, and never closes
 /// Holmbar's own windows. Returns the number of windows asked to close.
 pub fn close_app(app: &RunningApp) -> usize {
-    if is_protected_process(&app.exe) {
+    if app.exe.is_empty() || is_protected_process(&app.exe) {
         return 0;
     }
     let mut asked = 0;
     for &hwnd in &app.windows {
-        if hwnd != 0 && !is_own_window(hwnd) {
-            close(hwnd);
+        // The original window could have closed and its handle been reused.
+        if hwnd != 0 && !is_own_window(hwnd)
+            && process_of(HWND(hwnd as *mut _)).1.eq_ignore_ascii_case(&app.exe)
+            && request_close(hwnd).is_ok()
+        {
             asked += 1;
         }
     }
     asked
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_commands_prefer_running_apps_and_never_launch_on_close() {
+        let apps = ["Google Chrome".to_string()];
+        let open = Command::Open("chrome".into());
+        let close = Command::Close("chrome".into());
+        assert_eq!(decide(&open, &apps, &[]), Outcome::Launch(apps[0].clone()));
+        assert_eq!(decide(&open, &apps, &apps), Outcome::Focus(apps[0].clone()));
+        assert_eq!(decide(&close, &apps, &apps), Outcome::Close(apps[0].clone()));
+        assert_eq!(decide(&close, &apps, &[]), Outcome::NotFound);
+        assert_eq!(decide(&Command::Close("chr".into()), &apps, &apps), Outcome::NotFound);
+        assert!(is_protected_process(r"C:\Windows\System32\LSASS.exe"));
+    }
 }
