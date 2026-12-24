@@ -432,14 +432,10 @@ fn cstr_path(p: &Path) -> Result<CString, String> {
 }
 
 // Acoustic hints run only after wake and never authorize an action alone.
-// Spot the verb independently so a reset on the app name cannot lose it.
 const APP_HINTS: &CStr = c"▁O P EN ▁ CH RO ME :4 #0.04 @chrome/▁C LO SE ▁ CH RO ME :4 #0.04 @chrome/\
                        ▁ CH RO ME :5 #0.04 @chrome/▁C H RO ME :5 #0.04 @chrome/\
                        ▁NOT E P AD :5 #0.04 @notepad/▁NO T P AD :5 #0.04 @notepad/\
                        ▁NO T E P AD :5 #0.04 @notepad/▁C AL C UL AT OR :4 #0.06 @calculator";
-const VERB_HINTS: &CStr = c"▁COL D O :5 #0.04 @khol/▁BA NG AR O :5 #0.04 @band/\
-                       ▁K H OL ▁DO :5 #0.04 @khol/▁BA ND ▁K AR O :5 #0.04 @band";
-
 /// Fully initialised offline `sherpa-onnx` engine holding lightweight KWS,
 /// lazily loaded streaming ASR.
 pub struct SherpaEngine {
@@ -449,7 +445,8 @@ pub struct SherpaEngine {
     asr_tokens: PathBuf,
     kws: *mut c_void,
     kws_stream: *mut c_void,
-    hints: [*mut c_void; 6],
+    offset_wake: *mut c_void,
+    hints: [*mut c_void; 3],
     rec: *mut c_void,
     rec_stream: *mut c_void,
 }
@@ -543,7 +540,8 @@ impl SherpaEngine {
             asr_tokens,
             kws,
             kws_stream,
-            hints: [ptr::null_mut(); 6],
+            offset_wake: ptr::null_mut(),
+            hints: [ptr::null_mut(); 3],
             rec: ptr::null_mut(),
             rec_stream: ptr::null_mut(),
         })
@@ -669,9 +667,11 @@ impl SherpaEngine {
     }
 
     /// Feeds 16 kHz mono samples into the lightweight keyword spotter.
-    /// Returns the detected wake phrase if one fired.
-    pub fn accept_wake(&mut self, samples: &[f32]) -> Option<String> {
-        self.spot(self.kws_stream, samples)
+    /// On a hit, reports whether only the offset detector fired.
+    pub fn accept_wake(&mut self, samples: &[f32]) -> Option<bool> {
+        let first = self.spot(self.kws_stream, samples).as_deref() == Some("eva");
+        let second = !self.offset_wake.is_null() && self.spot(self.offset_wake, samples).as_deref() == Some("eva");
+        (first || second).then_some(!first)
     }
 
     pub fn accept_hints(&mut self, samples: &[f32], hints: &mut Vec<String>) {
@@ -784,6 +784,14 @@ impl SherpaEngine {
             } else {
                 (self.api.reset_kws_stream)(self.kws, self.kws_stream);
             }
+            // Half a chunk of padding covers the blind spot when the wake
+            // straddles the decoder boundary after a long period of silence.
+            if !self.offset_wake.is_null() { (self.api.destroy_stream)(self.offset_wake); }
+            self.offset_wake = (self.api.create_kws_stream)(self.kws);
+            if !self.offset_wake.is_null() {
+                let pad = [0.0f32; 1280];
+                (self.api.accept_waveform)(self.offset_wake, 16_000, pad.as_ptr(), pad.len() as c_int);
+            }
             // A keyword reset leaves acoustic context behind. Replace each
             // feature buffer so old hints can't affect a later request.
             // Decode each hint with staggered frame alignments to handle
@@ -792,11 +800,10 @@ impl SherpaEngine {
                 if !slot.is_null() {
                     (self.api.destroy_stream)(*slot);
                 }
-                let phrases = if i % 2 == 0 { APP_HINTS } else { VERB_HINTS };
-                *slot = (self.api.command_stream)(self.kws, phrases.as_ptr());
-                if i >= 2 && !slot.is_null() {
+                *slot = (self.api.command_stream)(self.kws, APP_HINTS.as_ptr());
+                if i > 0 && !slot.is_null() {
                     let silence = [0.0f32; 2560];
-                    (self.api.accept_waveform)(*slot, 16_000, silence.as_ptr(), (i / 2 * 1280) as c_int);
+                    (self.api.accept_waveform)(*slot, 16_000, silence.as_ptr(), (i * 1280) as c_int);
                 }
             }
         }
@@ -817,6 +824,7 @@ impl Drop for SherpaEngine {
                     (self.api.destroy_stream)(stream);
                 }
             }
+            if !self.offset_wake.is_null() { (self.api.destroy_stream)(self.offset_wake); }
             if !self.kws_stream.is_null() {
                 (self.api.destroy_stream)(self.kws_stream);
             }

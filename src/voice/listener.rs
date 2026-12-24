@@ -18,10 +18,12 @@ pub enum Heard {
 
 #[derive(Default)]
 pub struct Listener {
+    pub last: String,
     level: Level,
     history: VecDeque<f32>,
     elapsed: usize,
     verified: bool,
+    offset_only: bool,
     announced: bool,
     hints: Vec<String>,
     partial: String,
@@ -39,9 +41,7 @@ impl Listener {
         if self.elapsed == 0 {
             self.history.extend(pcm.iter().copied());
             self.history.drain(..self.history.len().saturating_sub(HISTORY));
-            if engine.accept_wake(pcm).as_deref() != Some("eva") {
-                return None;
-            }
+            self.offset_only = engine.accept_wake(pcm)?;
             engine.reset_command();
             self.elapsed = 1;
             engine.accept_command(self.history.make_contiguous());
@@ -94,31 +94,34 @@ impl Listener {
             Some(words) if stable => resolve(words, &self.hints),
             _ => Heard::Repeat,
         };
+        // The extra detector recovers missed wakes, but a short fragment
+        // with no identifiable intent on that path is too weak for chat.
+        let outcome = match outcome {
+            Heard::Request(ref words)
+                if self.offset_only
+                    && words.split_whitespace().count() <= 2
+                    && commands::parse(words).is_none()
+                    && !matches!(words.as_str(), "confirm" | "yes confirm" | "cancel")
+                    && !matches!(
+                        words.split_whitespace().next(),
+                        Some("who" | "what" | "why" | "when" | "how" | "where" | "explain" | "define" | "translate" | "weather" | "time")
+                    ) =>
+            {
+                Heard::Repeat
+            }
+            other => other,
+        };
         self.reset(engine);
+        self.last = request.unwrap_or_default().to_owned();
         Some(outcome)
     }
 }
 
 // The general English recognizer sometimes splits an app name or hears
-// a common word. Require independent acoustic support for any correction.
+// a common word. Corrections still require explicit confirmation.
 fn resolve(words: &str, hints: &[String]) -> Heard {
     let has = |name: &str| hints.iter().any(|h| h == name);
     let mut words = words.to_owned();
-    // Short Hindi imperatives often come back as one English-sounding
-    // token. Require a second detection of the verb and an exact app name.
-    if let Some((name, verb)) = words.rsplit_once(' ') {
-        let action = match verb {
-            "coldo" if has("khol") => Some("open"),
-            "bangaro" | "bungaro" if has("band") => Some("close"),
-            _ => None,
-        };
-        if let Some(action) = action
-            && !name.contains(' ')
-            && has(name)
-        {
-            return Heard::Request(format!("{action} {name}"));
-        }
-    }
     if has("chrome") {
         for ending in ["groom", "grown", "crone", "crome"] {
             if let Some(prefix) = words.strip_suffix(ending) {
@@ -136,6 +139,35 @@ fn resolve(words: &str, hints: &[String]) -> Heard {
             {
                 words = format!("{prefix}notepad");
                 break;
+            }
+        }
+    }
+    // A distorted imperative can propose a command, never authorize it.
+    // The worker requires confirmation whenever the original parse differs.
+    if commands::parse(&words).is_none() {
+        if let Some((name, verb)) = words.rsplit_once(' ') {
+            let action = match verb {
+                "coldo" | "cordo" | "kholo" => Some("open"),
+                "bangaro" | "bandgaro" | "bungaro" => Some("close"),
+                _ => None,
+            };
+            if let Some(action) = action
+                && !name.contains(' ')
+            {
+                return Heard::Request(format!("{action} {name}"));
+            }
+        }
+        for (i, verb) in words.split_whitespace().take(5).enumerate() {
+            if i > 0 && matches!(verb, "open" | "close") {
+                let before = words.split_whitespace().take(i).collect::<Vec<_>>();
+                if before.last() == Some(&"you")
+                    && before.iter().all(|w| matches!(*w, "am" | "um" | "uh" | "gen" | "gin" | "can" | "you" | "and"))
+                {
+                    let rest = words.split_whitespace().skip(i).collect::<Vec<_>>().join(" ");
+                    if commands::parse(&rest).is_some() {
+                        return Heard::Request(rest);
+                    }
+                }
             }
         }
     }
@@ -174,7 +206,7 @@ fn the_wake_must_be_complete_and_preceding_speech_never_leaves_the_device() {
 fn acoustic_hints_cannot_authorize_an_action_on_their_own() {
     let hints = ["chrome".to_owned(), "band".to_owned()];
     assert_eq!(resolve("what is chrome", &hints), Heard::Request("what is chrome".into()));
-    for incomplete in ["chrome bangaro", "opened room", "these open calculator", "chrome bandgaro", "and you open notes"] {
+    for incomplete in ["opened room", "these open calculator", "uh"] {
         assert_eq!(resolve(incomplete, &[]), Heard::Repeat);
     }
     for question in ["can i open chrome", "how do i close a window", "chrome vs edge", "translate open into hindi"] {
@@ -199,6 +231,75 @@ mod replay {
             .chunks_exact(2)
             .map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.0)
             .collect()
+    }
+
+    #[test]
+    #[ignore = "offline replay with Windows catalog, no actions"]
+    fn desktop_voice_trace() {
+        use crate::voice::apps;
+        use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+        unsafe {
+            CoInitializeEx(None, COINIT_MULTITHREADED).ok().unwrap();
+        }
+        let catalog = apps::installed();
+        let names: Vec<_> = catalog.iter().map(|a| a.name.clone()).collect();
+        let hints: Vec<_> = catalog.iter().map(|a| a.hints.as_slice()).collect();
+        let mut engine = SherpaEngine::try_load(&SherpaPaths {
+            sherpa_dir: std::env::current_dir().unwrap().join("app/voice").display().to_string(),
+            ..Default::default()
+        })
+        .unwrap();
+        engine.ensure_asr().unwrap();
+        for (i, clip) in load("speech").chunks_exact(4 * RATE).enumerate() {
+            let mut input = vec![0.0; 3 * RATE];
+            input.extend_from_slice(clip);
+            input.resize(10 * RATE, 0.0);
+            let mut listener = Listener::default();
+            listener.reset(&mut engine);
+            let mut wake = false;
+            let mut stage = "idle";
+            for pcm in input.chunks_mut(480) {
+                match listener.feed(&mut engine, pcm) {
+                    Some(Heard::Listening) => wake = true,
+                    Some(Heard::Request(words)) => {
+                        stage = if let Some(cmd) = parse(&words) {
+                            assert_eq!(matches!(cmd, Command::Close(_)), matches!(i, 1 | 4 | 6));
+                            let target = match cmd {
+                                Command::Open(s) | Command::Close(s) => s,
+                            };
+                            if let Some((idx, uncertain)) = commands::select(&target, &names, &hints) {
+                                let want = match i {
+                                    0 | 1 | 5 | 6 => "chrome",
+                                    2 | 4 => "calculator",
+                                    3 => "notepad",
+                                    _ => panic!("spurious command"),
+                                };
+                                assert!(commands::normalise(&names[idx]).contains(want));
+                                if uncertain || parse(&listener.last) != parse(&words) { "confirm" } else { "matched" }
+                            } else {
+                                "no match"
+                            }
+                        } else {
+                            "chat"
+                        };
+                        break;
+                    }
+                    Some(Heard::Repeat) => {
+                        stage = "repeat";
+                        break;
+                    }
+                    None => {}
+                }
+            }
+            println!("clip={} wake={wake} stage={stage}", i + 1);
+            if i >= 8 {
+                assert!(!wake);
+            } else if i == 7 {
+                assert_eq!(stage, "chat");
+            } else {
+                assert!(matches!(stage, "matched" | "confirm"));
+            }
+        }
     }
 
     #[test]
@@ -236,6 +337,7 @@ mod replay {
             ("fast", 1.0, 1.15, None),
             ("slow", 1.0, 0.85, None),
         ] {
+            let mut proposed = 0;
             let (mut hits, mut false_hits, mut correct, mut questions, mut wrong, mut misrouted) = (0, 0, 0, 0, 0, 0);
             for (i, clip) in speech.chunks_exact(4 * RATE).enumerate() {
                 // Linear resampling changes pitch as well as tempo.
@@ -253,8 +355,12 @@ mod replay {
                 if let Some(&(from, to)) = gaps.get(i) {
                     let gap = from * RATE / 10..to * RATE / 10;
                     match label {
-                        "no_pause" => { input.drain(gap); }
-                        "long_pause" => { input.splice(gap, std::iter::repeat_n(0.0, 2 * RATE)); }
+                        "no_pause" => {
+                            input.drain(gap);
+                        }
+                        "long_pause" => {
+                            input.splice(gap, std::iter::repeat_n(0.0, 2 * RATE));
+                        }
                         _ => {}
                     }
                 }
@@ -275,14 +381,26 @@ mod replay {
                             let wanted = expected.get(i).copied().unwrap_or_default();
                             let got = parse(&words);
                             if let Some(command) = got {
-                                use crate::voice::apps::{Outcome, decide};
                                 let catalog = ["Google Chrome", "Calculator", "Notepad"].map(String::from);
-                                let running = if matches!(command, Command::Close(_)) { &catalog[..] } else { &[] };
-                                let outcome = decide(&command, &catalog, running);
-                                if matches!(outcome, Outcome::Launch(_) | Outcome::Close(_)) {
-                                    if Some(command) == parse(wanted) { correct += 1 } else { wrong += 1 }
-                                } else {
-                                    println!("{label} unmatched in synthetic clip {}", i + 1);
+                                let target = match &command {
+                                    Command::Open(s) | Command::Close(s) => s,
+                                };
+                                if let Some((idx, uncertain)) = commands::select(target, &catalog, &[]) {
+                                    let same_verb =
+                                        matches!(command, Command::Close(_)) == matches!(parse(wanted), Some(Command::Close(_)));
+                                    let expected_idx = match i {
+                                        0 | 1 | 5 | 6 => 0,
+                                        2 | 4 => 1,
+                                        3 => 2,
+                                        _ => usize::MAX,
+                                    };
+                                    if !same_verb || idx != expected_idx {
+                                        wrong += 1;
+                                    } else if uncertain || parse(&listener.last) != Some(command) {
+                                        proposed += 1;
+                                    } else {
+                                        correct += 1;
+                                    }
                                 }
                             } else if i == 7 && words == wanted {
                                 questions += 1;
@@ -293,7 +411,9 @@ mod replay {
                             break;
                         }
                         Some(Heard::Repeat) => {
-                            if i < expected.len() { println!("{label} repeat in synthetic clip {}", i+1); }
+                            if i < expected.len() {
+                                println!("{label} repeat in synthetic clip {}", i + 1);
+                            }
                             break;
                         }
                         None => {}
@@ -304,14 +424,14 @@ mod replay {
                 }
             }
             println!(
-                "{label} wakes={hits}/8 misses={} false={false_hits}/4 commands={correct}/7 questions={questions}/1 wrong={wrong} unexpected_chat={misrouted}",
+                "{label} wakes={hits}/8 misses={} false={false_hits}/4 direct={correct}/7 proposed={proposed}/7 questions={questions}/1 wrong={wrong} unexpected_chat={misrouted}",
                 8 - hits
             );
             assert_eq!(wrong, 0, "incorrect app action in {label}");
             assert_eq!(false_hits, 0, "unexpected wake in {label}");
+            assert_eq!(misrouted, 0);
             if matches!(label, "quiet" | "typing") {
-                assert!(hits > 0 && correct > 0);
-                assert_eq!(misrouted, 0);
+                assert!(hits > 0 && correct + proposed > 0);
             }
         }
     }
