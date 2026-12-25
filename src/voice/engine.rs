@@ -557,12 +557,14 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
                                 say(tx, tr("Listening for Hey Eva"), false);
                             } else if let Some(cmd) = catalog_request(&words) {
                                 let heard = &listener.last;
-                                let Some((target, uncertain)) = resolve_target(&cmd) else {
+                                let (mut options, uncertain) = resolve_options(&cmd, listener.alternate.as_ref());
+                                if options.len() != 1 {
                                     trace(t.debug, heard, verb(&cmd), "", "no unique match");
                                     say(tx, &state::said_text(&Said::Missed), true);
                                     continue;
                                 };
-                                if listener.check || uncertain || commands::parse(heard).as_ref() != Some(&cmd) {
+                                let target = options.remove(0);
+                                if listener.check || uncertain || catalog_request(heard).as_ref() != Some(&cmd) {
                                     trace(t.debug, heard, verb(&cmd), target.name(), "awaiting confirmation");
                                     say(
                                         tx,
@@ -680,29 +682,55 @@ fn an_uncertain_target_needs_a_fresh_explicit_confirmation() {
 }
 
 fn resolve_target(cmd: &Command) -> Option<(Target, bool)> {
-    let query = match cmd {
-        Command::Open(s) | Command::Close(s) => s,
-    };
+    let (mut options, check) = resolve_options(cmd, None);
+    (options.len() == 1).then(|| (options.remove(0), check))
+}
+
+fn match_catalog(cmd: &Command, alternate: Option<&Command>, names: &[String], hints: &[&[String]]) -> (Vec<usize>, bool) {
+    let (Command::Open(query) | Command::Close(query)) = cmd;
+    let (mut ids, weak) = commands::candidates(query, names, hints);
+    if let [i] = ids.as_slice()
+        && let Some(other) = alternate
+        && !commands::corroborates(other, *i, names, hints)
+    {
+        let (Command::Open(name) | Command::Close(name)) = other;
+        if let Some((j, false)) = commands::select(name, names, hints) {
+            ids.push(j);
+        }
+        return (ids, true);
+    }
+    (ids, weak)
+}
+
+fn resolve_options(cmd: &Command, alternate: Option<&Command>) -> (Vec<Target>, bool) {
     let running = apps::running();
     let names: Vec<_> = running.iter().map(|a| a.name.clone()).collect();
     let hints: Vec<_> = running.iter().map(|a| a.hints.as_slice()).collect();
-    let run = commands::select(query, &names, &hints);
-    // Never close a group by a duplicate display name or a fuzzy match
-    // without showing exactly which application will receive the request.
+    let (run, weak) = match_catalog(cmd, alternate, &names, &hints);
+    // Windows are grouped by application. A second window isn't a second app.
     if let Command::Close(_) = cmd {
-        let (i, check) = run?;
-        return Some((Target::Close(running[i].clone()), check || running[i].windows.len() > 1));
+        return (run.into_iter().map(|i| Target::Close(running[i].clone())).collect(), weak);
     }
-    if let Some((i, false)) = run {
-        return Some((Target::Focus(running[i].clone()), false));
-    }
+    let focus = || run.iter().map(|&i| Target::Focus(running[i].clone())).collect();
     let installed = apps::installed();
     let names: Vec<_> = installed.iter().map(|a| a.name.clone()).collect();
     let hints: Vec<_> = installed.iter().map(|a| a.hints.as_slice()).collect();
-    if let Some((i, check)) = commands::select(query, &names, &hints) {
-        return Some((Target::Launch(installed[i].clone()), check));
+    let (ids, check) = match_catalog(cmd, alternate, &names, &hints);
+    if !run.is_empty() && (ids.is_empty() || (!weak && (run.len() > 1 || ids.len() == 1 &&
+        commands::normalise(&running[run[0]].name) == commands::normalise(&names[ids[0]])))) {
+        return (focus(), weak);
     }
-    run.map(|(i, _)| (Target::Focus(running[i].clone()), true))
+    (ids.into_iter().map(|i| Target::Launch(installed[i].clone())).collect(), check)
+}
+
+#[test]
+fn distinguish_clipped_names_and_competing_apps() {
+    let names = ["Notepad", "Google Chrome", "Microsoft Edge", "Microsoft Word"].map(String::from);
+    let open = |s: &str| Command::Open(s.into());
+    assert_eq!(match_catalog(&open("notepad"), Some(&open("notep")), &names, &[]), (vec![0], false));
+    assert_eq!(match_catalog(&open("chrome"), Some(&open("google chrome")), &names, &[]), (vec![1], false));
+    assert_eq!(match_catalog(&open("chrome"), Some(&open("notepad")), &names, &[]).0, [1, 0]);
+    assert_eq!(match_catalog(&open("microsoft"), None, &names, &[]).0, [2, 3]);
 }
 
 fn execute(crx: &Receiver<Ctrl>, target: &Target, debug: bool, heard: &str) -> Said {

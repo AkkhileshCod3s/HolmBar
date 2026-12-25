@@ -165,7 +165,7 @@ fn evaluate(paths: &SherpaPaths, model: &str, cases: &[(&str, Vec<f32>)], out: &
                         });
                         stage = if !right {
                             "incorrect"
-                        } else if check || listener.check || commands::parse(&listener.last).as_ref() != Some(&cmd) {
+                        } else if check || listener.check || listener.alternate.as_ref().is_some_and(|alt| !commands::corroborates(alt, i, &names, &hints)) || commands::parse(&listener.last).as_ref() != Some(&cmd) {
                             "confirm"
                         } else {
                             "direct"

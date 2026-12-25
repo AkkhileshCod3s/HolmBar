@@ -707,32 +707,38 @@ mod tests {
 
 /// Return an index, never a shell string. The flag requires explicit confirmation.
 pub fn select(query: &str, names: &[String], hints: &[&[String]]) -> Option<(usize, bool)> {
+    let (ids, check) = candidates(query, names, hints);
+    match ids.as_slice() {
+        [i] => Some((*i, check)),
+        _ => None,
+    }
+}
+
+/// Keep ties for the chooser. Only complete names, registered aliases and
+/// executable stems are strong enough to act on without a click.
+pub fn candidates(query: &str, names: &[String], hints: &[&[String]]) -> (Vec<usize>, bool) {
     let key = normalise(query);
     if key.is_empty() {
-        return None;
+        return (vec![], true);
     }
-    // An executable stem or a product alias can also be another program's
-    // complete display name. Never silently substitute the other entry.
-    let mut exact = names.iter().enumerate().filter(|(_, name)| normalise(name) == key);
-    if let Some((i, _)) = exact.next() {
-        if exact.next().is_some() {
-            return None;
-        }
-        let alias = normalise(resolve_alias(&key));
-        let collision = alias != key && names.iter().any(|name| normalise(name) == alias);
-        return Some((i, collision));
+    let alias = normalise(resolve_alias(&key));
+    let exact: Vec<_> = names.iter().enumerate().filter_map(|(i, name)| {
+        std::iter::once(name).chain(hints.get(i).copied().unwrap_or(&[])).any(|candidate| {
+            let n = normalise(candidate);
+            n == key || n == alias
+        }).then_some(i)
+    }).collect();
+    if !exact.is_empty() {
+        return (exact, false);
     }
     match best_match_with_hints(&key, names, hints) {
-        Match::Found(i) => {
-            let name = normalise(&names[i]);
-            return Some((i, name != key && name != normalise(resolve_alias(&key))));
-        }
-        Match::Ambiguous(_) => return None,
+        Match::Found(i) => return (vec![i], true),
+        Match::Ambiguous(ids) => return (ids, true),
         Match::NotFound => {}
     }
     let key = key.replace(' ', "");
     if !(4..=48).contains(&key.len()) || !key.is_ascii() {
-        return None;
+        return (vec![], true);
     }
     let mut scored = Vec::new();
     for (i, name) in names.iter().enumerate() {
@@ -757,11 +763,15 @@ pub fn select(query: &str, names: &[String], hints: &[&[String]]) -> Option<(usi
         }
     }
     scored.sort_unstable();
-    let &(score, i) = scored.first()?;
-    if scored.get(1).is_some_and(|next| next.0 == score) {
-        return None;
-    }
-    Some((i, true))
+    let best = scored.first().map(|pair| pair.0);
+    (scored.into_iter().take_while(|(score, _)| Some(*score) == best).map(|(_, i)| i).collect(), true)
+}
+
+/// Compare app identities, not raw transcripts. A clipped secondary name
+/// may support a strong primary match but can never authorize an action.
+pub fn corroborates(other: &Command, index: usize, names: &[String], hints: &[&[String]]) -> bool {
+    let (Command::Open(name) | Command::Close(name)) = other;
+    select(name, names, hints).is_some_and(|(i, _)| i == index)
 }
 
 fn edits(a: &[u8], b: &[u8]) -> usize {
@@ -781,7 +791,12 @@ fn edits(a: &[u8], b: &[u8]) -> usize {
 #[test]
 fn installed_names_and_corrections_have_different_permissions() {
     let names = ["Notepad", "Google Chrome", "My Research Tool", "Calculator"].map(String::from);
-    assert_eq!(select("chrome", &["Chrome".into(), "Google Chrome".into()], &[]), Some((0, true)));
+    let collision = ["Chrome".into(), "Google Chrome".into()];
+    assert_eq!(candidates("chrome", &collision, &[]).0, [0, 1]);
+    assert_eq!(select("chrome", &collision, &[]), None);
+    assert_eq!(select("winword", &["Word".into()], &[&["winword".into()]]), Some((0, false)));
+    assert!(corroborates(&Command::Open("notep".into()), 0, &names, &[]));
+    assert!(!corroborates(&Command::Open("chrome".into()), 0, &names, &[]));
     assert_eq!(select("editor", &["Editor".into(), "Editor".into()], &[]), None);
     assert_eq!(select("notep", &names, &[]), Some((0, true)));
     assert_eq!(select("chrome", &names, &[]), Some((1, false)));

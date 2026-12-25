@@ -23,6 +23,7 @@ pub struct Listener {
     pub separate: bool,
     pub confirmed_wake: bool,
     pub check: bool,
+    pub alternate: Option<commands::Command>,
     level: Level,
     history: VecDeque<f32>,
     elapsed: usize,
@@ -49,6 +50,7 @@ impl Listener {
             self.audio.clear();
             self.confirmed_wake = false;
             self.check = false;
+            self.alternate = None;
             engine.reset_command();
             self.elapsed = 1;
             engine.accept_command(self.history.make_contiguous());

@@ -118,6 +118,9 @@ pub fn refine(listener: &mut Listener, legacy: Heard, decoder: &mut Decoder) -> 
     let old = std::mem::replace(&mut listener.last, words.to_owned());
     let (out, check) = route(words, score, &old, &legacy);
     listener.check = check;
+    if let Heard::Request(s) = &legacy {
+        listener.alternate = commands::parse(s);
+    }
     Some(out)
 }
 
@@ -149,7 +152,9 @@ fn route(words: &str, score: f32, old: &str, legacy: &Heard) -> (Heard, bool) {
         }
     }
     if let Some(cmd) = commands::parse(&fixed) {
-        let check = score < 0.65 || fixed != words || previous.as_ref() != Some(&cmd);
+        // A missing secondary parse is not a veto. Resolve competing names
+        // against the actual catalog before deciding whether they disagree.
+        let check = fixed != words || score < 0.50 || (score < 0.65 && previous.as_ref() != Some(&cmd));
         if let Some(other) = previous
             && std::mem::discriminant(&other) != std::mem::discriminant(&cmd)
         {
@@ -198,7 +203,10 @@ fn conflicting_app_actions_and_chat_leaks_are_rejected() {
     assert_eq!(route("some unrelated sentence", 0.94, "ambiguous", &Heard::Repeat).0, Heard::Repeat);
     assert_eq!(route("open chrome", 0.99, "close chrome", &old).0, Heard::Repeat);
     assert_eq!(route("some unrelated sentence", 0.94, "close chrome", &old).0, Heard::Repeat);
-    assert_eq!(route("close notepad", 0.94, "close chrome", &old).1, true);
+    assert!(!route("open chrome", 0.94, "open", &Heard::Repeat).1);
+    assert!(!route("close chrome", 0.58, "close chrome", &old).1);
+    assert!(route("close chrome", 0.48, "close chrome", &old).1);
+    assert!(route("close chrome", 0.58, "close", &Heard::Repeat).1);
     assert_eq!(route("chrome band karo", 0.9, "chrome band karo", &old).0, Heard::Request("chrome band karo".into()));
     assert_eq!(
         route("what is the capital of india", 0.95, "what is the capital of india", &Heard::Repeat).0,
