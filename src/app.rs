@@ -217,6 +217,7 @@ pub struct App {
     wifi: Option<WifiWatch>,
     /// The voice worker, alive while `[voice] enabled`.
     voice: Option<crate::voice::engine::VoiceWatch>,
+    voice_press: Option<(u64, usize)>,
     /// Holds the volume keys so only the notch shows the volume popup.
     volume_keys: Option<VolumeKeys>,
     /// Opened from the dock: stays open until this tick (ms) or until the
@@ -540,6 +541,7 @@ impl App {
             bluetooth: None,
             wifi: None,
             voice: None,
+            voice_press: None,
             volume_keys: None,
             held_until: None,
             brightness: None,
@@ -897,6 +899,7 @@ impl App {
         // A notification can be clicked to open its app, voice trouble to open
         // its settings page, and an overflowing popup receives wheel scroll.
         let clickable = app_of_popup(current.as_ref()).is_some()
+            || matches!(current, Some(PopupKind::Voice { choices: Some(_), .. }))
             || settings_of_popup(current.as_ref()).is_some()
             || next_max_scroll > 1.0;
         if self.size != SizeClass::Expanded {
@@ -1552,6 +1555,14 @@ impl App {
         ((lparam.0 & 0xFFFF) as i16 as i32 - ox, ((lparam.0 >> 16) & 0xFFFF) as i16 as i32 - oy)
     }
 
+    fn voice_hit(&mut self, lparam: LPARAM) -> Option<(u64, usize)> {
+        let (w, h) = self.popup_size_dip?;
+        let (x, y) = self.dip_from_lparam(lparam);
+        let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
+        let PopupKind::Voice { choices: Some(c), .. } = self.popups.current(Self::now_ms())? else { return None };
+        popup::choice_hit(RectF { x: sh, y: 0.0, w: w - 2.0 * sh, h }, x, y).map(|i| (c.id, i))
+    }
+
     fn dip_from_lparam(&self, lparam: LPARAM) -> (f32, f32) {
         let (x, y) = self.island_px(lparam);
         (x as f32 / self.monitor.scale, y as f32 / self.monitor.scale)
@@ -1669,23 +1680,27 @@ impl App {
                 self.waiting.retain(|k| !matches!(k, PopupKind::Voice { .. }));
                 let completed = matches!(&n, crate::voice::News::Said { .. } | crate::voice::News::Trouble(_));
                 let k = match n {
+                    crate::voice::News::Choose(choices) => {
+                        crate::voice::set_status(crate::voice::VoiceStatus::Ready);
+                        PopupKind::Voice { text: String::new(), hold: true, link: None, choices: Some(choices) }
+                    }
                     crate::voice::News::Processing => {
                         crate::voice::set_status(crate::voice::VoiceStatus::Processing);
-                        PopupKind::Voice { text: tr("Processing command").into(), hold: true, link: None }
+                        PopupKind::Voice { choices: None, text: tr("Processing command").into(), hold: true, link: None }
                     }
                     crate::voice::News::Listening => {
                         crate::voice::set_status(crate::voice::VoiceStatus::Listening);
-                        PopupKind::Voice { text: tr("Listening…").into(), hold: true, link: None }
+                        PopupKind::Voice { choices: None, text: tr("Listening…").into(), hold: true, link: None }
                     }
                     crate::voice::News::Said { text, hold } => {
                         crate::voice::set_status(crate::voice::VoiceStatus::Ready);
-                        PopupKind::Voice { text, hold, link: None }
+                        PopupKind::Voice { choices: None, text, hold, link: None }
                     }
                     // Parked on trouble: the sentence stays until the key or a
                     // new round replaces it; a click opens the settings page.
                     crate::voice::News::Trouble(t) => {
                         crate::voice::set_status(crate::voice::VoiceStatus::Trouble(t.text.clone()));
-                        PopupKind::Voice { text: t.text, hold: true, link: Some(t.settings.into()) }
+                        PopupKind::Voice { choices: None, text: t.text, hold: true, link: Some(t.settings.into()) }
                     }
                 };
                 crate::settings::window::refresh();
@@ -1999,6 +2014,10 @@ impl App {
             }
             return;
         }
+        if self.size.is_popup() && self.popups.choosing_app() {
+            self.dwell.block_until_leave();
+            return;
+        }
         if self.dwell.update(inside, now, delay) {
             self.pick_first_tab();
             let ids: Vec<PanelId> = self.panels.iter().map(|p| p.id()).collect();
@@ -2227,6 +2246,10 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_LBUTTONDOWN => {
+                self.voice_press = self.voice_hit(lparam);
+                if self.voice_press.is_some() {
+                    return Some(LRESULT(0));
+                }
                 let (x, y) = self.dip_from_lparam(lparam);
                 // A mouse may drag a tab; a finger swipes between them.
                 if self.size == SizeClass::Expanded && y < TAB_ROW_HEIGHT && !touch::from_finger() {
@@ -2598,6 +2621,13 @@ impl App {
                 Some(LRESULT(1))
             }
             WM_LBUTTONUP if self.size.is_popup() => {
+                if let Some(hit) = self.voice_press.take() {
+                    if self.voice_hit(lparam) == Some(hit) && let Some(v) = &self.voice {
+                        v.pick(hit.0, hit.1);
+                        self.dwell.block_until_leave();
+                    }
+                    return Some(LRESULT(0));
+                }
                 let current = self.popups.current(Self::now_ms());
                 let app = app_of_popup(current).map(str::to_owned);
                 let settings = settings_of_popup(current).map(str::to_owned);
@@ -3013,10 +3043,10 @@ mod tests {
 
     #[test]
     fn a_click_on_voice_trouble_opens_its_settings_page() {
-        let trouble = PopupKind::Voice { text: "x".into(), hold: true, link: Some("ms-settings:privacy-microphone".into()) };
+        let trouble = PopupKind::Voice { choices: None, text: "x".into(), hold: true, link: Some("ms-settings:privacy-microphone".into()) };
         assert_eq!(settings_of_popup(Some(&trouble)), Some("ms-settings:privacy-microphone"));
         assert_eq!(app_of_popup(Some(&trouble)), None, "a settings page is not an app");
-        let plain = PopupKind::Voice { text: "Listening…".into(), hold: true, link: None };
+        let plain = PopupKind::Voice { choices: None, text: "Listening…".into(), hold: true, link: None };
         assert_eq!(settings_of_popup(Some(&plain)), None);
         assert_eq!(settings_of_popup(Some(&notice("a.b"))), None);
         assert_eq!(settings_of_popup(None), None);

@@ -56,11 +56,13 @@ also checks registered applications, Start menu shortcuts and app paths
 for open requests. Unregistered portable programs may need a Start menu
 shortcut. Some setup and system tools are excluded.
 
-When Eva proposes an action, read the app name and action first. Say
-**“Hey Eva, confirm”** within 15 seconds or **“Hey Eva, cancel”**. A new
-request replaces the old proposal. The worker looks up the target again
-and cancels if it changed. Closing multiple windows requires confirmation.
-An app can refuse a close request or show a save dialog.
+Clear commands with one matching app run immediately. If two apps match,
+click the row showing the intended action and app. If Eva is unsure about
+one app, click its action or Cancel. Spoken “Hey Eva, confirm” still works
+for a single proposal. Choices expire after 15 seconds. A new request
+replaces the old one. Eva checks the selected target again before acting.
+Closing an app requests normal closure of its eligible windows. The app
+may refuse or show a save dialog.
 
 Turn on **Settings → Tabs → Voice diagnostics** to troubleshoot the bundled
 recognizer. Say one test request at a time. Check `data/voice-debug.log`

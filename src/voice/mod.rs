@@ -13,12 +13,19 @@ pub mod state;
 
 use std::sync::{Mutex, OnceLock};
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct Choices {
+    pub id: u64,
+    pub labels: [String; 2],
+}
+
 /// News from the voice worker; the UI thread turns it into island popups.
 #[derive(Debug)]
 pub enum News {
     /// A command round has begun: the island shows "Listening…".
     Listening,
     Processing,
+    Choose(Choices),
     /// A round said something; `hold` keeps it up while the worker waits for
     /// an answer (choosing between apps) instead of for `SHOW_MS`.
     Said { text: String, hold: bool },

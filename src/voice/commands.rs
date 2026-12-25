@@ -722,6 +722,15 @@ pub fn candidates(query: &str, names: &[String], hints: &[&[String]]) -> (Vec<us
         return (vec![], true);
     }
     let alias = normalise(resolve_alias(&key));
+    // Several shortcuts may share a launcher. An explicit product name
+    // outranks another entry's internal launcher hint.
+    let products: Vec<_> = names.iter().enumerate().filter_map(|(i, name)| {
+        let n = normalise(name);
+        (n == key || n == alias).then_some(i)
+    }).collect();
+    if !products.is_empty() {
+        return (products, false);
+    }
     let exact: Vec<_> = names.iter().enumerate().filter_map(|(i, name)| {
         std::iter::once(name).chain(hints.get(i).copied().unwrap_or(&[])).any(|candidate| {
             let n = normalise(candidate);

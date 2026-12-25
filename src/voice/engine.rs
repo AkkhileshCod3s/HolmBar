@@ -103,6 +103,7 @@ impl Drop for AliveGuard {
 /// thread and releases the microphone.
 pub struct VoiceWatch {
     ctrl: Sender<Ctrl>,
+    picks: Sender<(u64, usize)>,
     tx: EventSender,
     tuning: Tuning,
     paths: SherpaPaths,
@@ -115,6 +116,7 @@ impl VoiceWatch {
         crate::voice::set_status(crate::voice::VoiceStatus::Starting);
         let tuning = Tuning { debug, low_wake };
         let (ctx, crx) = channel();
+        let (picks, clicks) = channel();
         let alive = Arc::new(AtomicBool::new(true));
         let cancel_slot: CancelSlot = Arc::new(Mutex::new(None));
         let worker_alive = Arc::clone(&alive);
@@ -126,7 +128,7 @@ impl VoiceWatch {
             unsafe {
                 let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             }
-            worker(&crx, &worker_tx, tuning, &worker_cancel, &worker_paths);
+            worker(&crx, &clicks, &worker_tx, tuning, &worker_cancel, &worker_paths);
         });
         if let Err(e) = spawned {
             alive.store(false, Ordering::Release);
@@ -134,7 +136,11 @@ impl VoiceWatch {
         } else {
             log::debug("voice: worker thread started");
         }
-        VoiceWatch { ctrl: ctx, tx, tuning, paths, alive, cancel_slot }
+        VoiceWatch { picks, ctrl: ctx, tx, tuning, paths, alive, cancel_slot }
+    }
+
+    pub fn pick(&self, id: u64, index: usize) {
+        let _ = self.picks.send((id, index));
     }
 
     /// True while the background voice worker thread is still running.
@@ -366,13 +372,13 @@ enum Session {
 
 /// Use a fresh Windows recognizer per session. Both backends retry failures
 /// with backoff and allow the user to retry immediately after fixing permissions.
-fn worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, cancel_slot: &CancelSlot, paths: &SherpaPaths) {
+fn worker(crx: &Receiver<Ctrl>, clicks: &Receiver<(u64, usize)>, tx: &EventSender, t: Tuning, cancel_slot: &CancelSlot, paths: &SherpaPaths) {
     // Prefer offline sherpa-onnx when the DLL and models are installed;
     // otherwise fall back seamlessly to Windows' built-in SpeechRecognizer.
     match SherpaEngine::try_load(paths) {
         Ok(mut engine) => {
             log::debug("voice: using sherpa-onnx offline backend");
-            sherpa_worker(crx, tx, t, &mut engine, paths);
+            sherpa_worker(crx, clicks, tx, t, &mut engine, paths);
             return;
         }
         Err(_) => {
@@ -429,7 +435,7 @@ fn say(tx: &EventSender, text: &str, hold: bool) {
 
 /// Open and warm both models before starting capture. A first request mustn't
 /// lose words while the recognizer loads, or touch a null stream after a retry.
-fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut SherpaEngine, paths: &SherpaPaths) {
+fn sherpa_worker(crx: &Receiver<Ctrl>, clicks: &Receiver<(u64, usize)>, tx: &EventSender, t: Tuning, engine: &mut SherpaEngine, paths: &SherpaPaths) {
     use super::whisper;
     let root = paths.dll_path().parent().unwrap().join("whisper");
     let mut decoder = whisper::Decoder::start(&root, whisper::SMALL);
@@ -456,17 +462,33 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
         if let Ok(mut mic) = MicCapture::open() {
             let mut last_packet = std::time::Instant::now();
             let mut ready = false;
-            let mut pending: Option<Proposal> = None;
+            let mut chooser: Option<Chooser> = None;
             'capture: loop {
                 match drain_ctrl(crx) {
                     CtrlState::Stop => return,
                     CtrlState::AudioChanged => continue 'reopen,
                     CtrlState::Command => {
-                        pending = None;
+                        chooser = None;
                         answer = None;
                         listener.reset(engine);
                     }
                     CtrlState::None => {}
+                }
+                while let Ok((id, index)) = clicks.try_recv() {
+                    if id != 0 && chooser.as_ref().is_some_and(|c| c.id == id)
+                        && let Some(c) = chooser.take()
+                    {
+                        if index == 1 && c.options.len() == 1 {
+                            say(tx, tr("Listening for Hey Eva"), false);
+                            continue;
+                        }
+                        let (current, _) = resolve_options(&c.cmd, c.alternate.as_ref());
+                        let said = match c.selected(index, &current) {
+                            Some(target) => execute(crx, target, t.debug, ""),
+                            None => Said::Missed,
+                        };
+                        say(tx, &state::said_text(&said), false);
+                    }
                 }
                 if let Some(reply) = answer.as_ref() {
                     match reply.try_recv() {
@@ -524,13 +546,18 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
                     match event {
                         None => {}
                         Some(Input::Listening) => {
+                            // Disable clicks immediately. Only a single proposal can still
+                            // be accepted by a spoken confirmation in this wake round.
+                            if let Some(c) = chooser.as_mut() {
+                                c.id = 0;
+                            }
                             trace(t.debug, "", "wake", "", "listening");
                             // A slow reply to an earlier question can't replace this session.
                             answer = None;
                             tx.send(AppEvent::Voice(crate::voice::News::Listening));
                         }
                         Some(Input::Repeat) => {
-                            pending = None;
+                            chooser = None;
                             trace(t.debug, &listener.last, "unclear", "", "repeat");
                             say(tx, &state::said_text(&Said::Missed), true);
                         }
@@ -541,14 +568,14 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
                                 _ => break 'capture,
                             }
                             tx.send(AppEvent::Voice(crate::voice::News::Processing));
-                            let prior = pending.take();
+                            let prior = chooser.take();
                             if matches!(words.as_str(), "confirm" | "yes confirm" | "cancel") {
                                 if let Some(proposal) = prior
                                     && proposal.accepts(&words)
                                 {
-                                    let current = resolve_target(&proposal.cmd);
-                                    if current.as_ref().is_some_and(|(target, _)| target == &proposal.target) {
-                                        let said = execute(crx, &proposal.target, t.debug, &words);
+                                    let (current, _) = resolve_options(&proposal.cmd, proposal.alternate.as_ref());
+                                    if let Some(target) = proposal.selected(0, &current) {
+                                        let said = execute(crx, target, t.debug, &words);
                                         say(tx, &state::said_text(&said), false);
                                         continue;
                                     }
@@ -557,25 +584,36 @@ fn sherpa_worker(crx: &Receiver<Ctrl>, tx: &EventSender, t: Tuning, engine: &mut
                                 say(tx, tr("Listening for Hey Eva"), false);
                             } else if let Some(cmd) = catalog_request(&words) {
                                 let heard = &listener.last;
-                                let (mut options, uncertain) = resolve_options(&cmd, listener.alternate.as_ref());
-                                if options.len() != 1 {
-                                    trace(t.debug, heard, verb(&cmd), "", "no unique match");
-                                    say(tx, &state::said_text(&Said::Missed), true);
-                                    continue;
-                                };
-                                let target = options.remove(0);
-                                if listener.check || uncertain || catalog_request(heard).as_ref() != Some(&cmd) {
-                                    trace(t.debug, heard, verb(&cmd), target.name(), "awaiting confirmation");
-                                    say(
-                                        tx,
-                                        &format!("{} {}? Say “Hey Eva, confirm” or “Hey Eva, cancel”.", verb(&cmd), target.name()),
-                                        true,
-                                    );
-                                    pending = Some(Proposal { cmd, target, when: std::time::Instant::now() });
-                                } else {
-                                    let said = execute(crx, &target, t.debug, heard);
-                                    say(tx, &state::said_text(&said), false);
+                                let (options, uncertain) = resolve_options(&cmd, listener.alternate.as_ref());
+                                match options.as_slice() {
+                                    [target] if !listener.check && !uncertain && catalog_request(heard).as_ref() == Some(&cmd) => {
+                                        let said = execute(crx, target, t.debug, heard);
+                                        say(tx, &state::said_text(&said), false);
+                                        continue;
+                                    }
+                                    [target] => {
+                                        let reason = if uncertain { "uncertain app" } else { "uncertain speech" };
+                                        trace(t.debug, heard, verb(&cmd), target.name(), reason);
+                                    }
+                                    [a, b] if commands::normalise(a.name()) != commands::normalise(b.name()) => {
+                                        trace(t.debug, heard, verb(&cmd), "", "two matches");
+                                    }
+                                    _ => {
+                                        trace(t.debug, heard, verb(&cmd), "", "no unique match");
+                                        say(tx, &state::said_text(&Said::Missed), true);
+                                        continue;
+                                    }
                                 }
+                                static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+                                let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                                let labels = [0, 1].map(|i| match options.get(i) {
+                                    Some(a) => format!("{} {}", verb(&cmd), a.name()),
+                                    None => tr("Cancel").to_owned(),
+                                });
+                                chooser = Some(Chooser {
+                                    id, cmd, alternate: listener.alternate.clone(), options, when: std::time::Instant::now(),
+                                });
+                                tx.send(AppEvent::Voice(crate::voice::News::Choose(crate::voice::Choices { id, labels })));
                             } else {
                                 trace(t.debug, "", "chat", "", "question redacted");
                                 let (send, recv) = channel();
@@ -649,29 +687,56 @@ impl Target {
         }
     }
 }
-struct Proposal {
+struct Chooser {
+    id: u64,
     cmd: Command,
-    target: Target,
+    alternate: Option<Command>,
+    options: Vec<Target>,
     when: std::time::Instant,
 }
 
-impl Proposal {
+impl Chooser {
+    fn selected(&self, index: usize, current: &[Target]) -> Option<&Target> {
+        let target = self.options.get(index)?;
+        (self.when.elapsed() < Duration::from_secs(15) && current.contains(target)).then_some(target)
+    }
+}
+
+#[test]
+fn choice_is_bound_to_the_original_window_even_after_reordering() {
+    let window = |id| Target::Close(apps::RunningApp {
+        name: format!("Editor {id}"), exe: "editor.exe".into(), windows: vec![id], hints: vec![],
+    });
+    let mut c = Chooser {
+        id: 1, cmd: Command::Close("editor".into()), alternate: None,
+        options: vec![window(1), window(2)], when: std::time::Instant::now(),
+    };
+    assert!(!c.accepts("confirm"));
+    assert!(c.selected(1, &[window(2), window(1)]) == Some(&window(2)));
+    assert!(c.selected(0, &[window(2)]).is_none());
+    assert!(c.selected(2, &c.options).is_none());
+    c.when -= Duration::from_secs(16);
+    assert!(c.selected(1, &c.options).is_none());
+}
+
+impl Chooser {
     fn accepts(&self, words: &str) -> bool {
-        matches!(words, "confirm" | "yes confirm") && self.when.elapsed() < Duration::from_secs(15)
+        self.options.len() == 1 && matches!(words, "confirm" | "yes confirm") && self.when.elapsed() < Duration::from_secs(15)
     }
 }
 
 #[test]
 fn an_uncertain_target_needs_a_fresh_explicit_confirmation() {
-    let mut proposal = Proposal {
+    let mut proposal = Chooser {
+        id: 1, alternate: None,
         when: std::time::Instant::now(),
         cmd: Command::Close("calculator".into()),
-        target: Target::Close(apps::RunningApp {
+        options: vec![Target::Close(apps::RunningApp {
             name: "Calculator".into(),
             exe: "calc.exe".into(),
             windows: vec![1],
             hints: vec![],
-        }),
+        })],
     };
     assert!(proposal.accepts("confirm"));
     for no in ["yes", "cancel", "do not confirm", "confirm chrome"] {
@@ -681,6 +746,7 @@ fn an_uncertain_target_needs_a_fresh_explicit_confirmation() {
     assert!(!proposal.accepts("confirm"));
 }
 
+#[cfg(test)]
 fn resolve_target(cmd: &Command) -> Option<(Target, bool)> {
     let (mut options, check) = resolve_options(cmd, None);
     (options.len() == 1).then(|| (options.remove(0), check))
@@ -1357,17 +1423,32 @@ fn real_catalog_and_calculator() {
     for (i, name) in names.iter().enumerate() {
         if let Some((idx, check)) = commands::select(&commands::normalise(name), &names, &hints) {
             assert_eq!(idx, i, "display name changed target");
-            if idx == i && !check {
-                exact += 1;
-            } else {
-                suggested += 1;
+            assert!(!check);
+            exact += 1;
+        } else {
+            let (options, _) = commands::candidates(name, &names, &hints);
+            assert!(options.len() > 1 && options.contains(&i), "lost a registered app");
+            if options.len() == 2 {
+                let cmd = Command::Open(commands::normalise(name));
+                let (targets, _) = resolve_options(&cmd, None);
+                assert_eq!(targets.len(), 2);
+                let chooser = Chooser { id: 1, cmd, alternate: None, options: targets, when: std::time::Instant::now() };
+                let (current, _) = resolve_options(&chooser.cmd, None);
+                for (row, index) in options.iter().enumerate() {
+                    assert!(matches!(chooser.selected(row, &current), Some(Target::Launch(app)) if app == &installed[*index]));
+                }
+                println!("both choices verified against Windows catalog");
             }
+            suggested += 1;
         }
     }
     assert_eq!(exact + suggested, names.len());
-    println!("catalog normalized names={} exact={exact} alias_or_other={suggested}", names.len());
+    println!("catalog normalized names={} exact={exact} ambiguous={suggested}", names.len());
     for phrase in ["hey eva open chrome", "hey eva open calculator", "hey eva open notepad", "hey eva chrome khol do"] {
         let cmd = commands::parse(phrase).unwrap();
+        let (indices, check) = match_catalog(&cmd, None, &names, &hints);
+        assert_eq!(indices.len(), 1, "{phrase}");
+        assert!(!check);
         let outcome = apps::decide_with_hints(&cmd, &names, &hints, &[], &[]);
         println!("{phrase} intent={cmd:?} launch_match={}", matches!(outcome, apps::Outcome::Launch(_)));
     }
@@ -1459,4 +1540,23 @@ fn real_catalog_and_calculator() {
         !apps::running().iter().any(|a| a.windows == windows)
     }));
     assert!(exact);
+}
+
+#[test]
+#[ignore = "reads one second from the default Windows microphone without persisting audio"]
+fn eva_default_mic_packets() {
+    unsafe { CoInitializeEx(None, COINIT_MULTITHREADED).ok().unwrap() };
+    let mut mic = MicCapture::open().unwrap();
+    let mut frame = Vec::new();
+    let start = std::time::Instant::now();
+    let mut samples = 0;
+    let mut signal = false;
+    while samples < 16000 && start.elapsed() < Duration::from_secs(4) {
+        mic.read_16k_mono(&mut frame).unwrap();
+        samples += frame.len();
+        signal |= frame.iter().any(|v| v.abs() > 0.0001);
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    println!("default mic samples={samples} non_silent={signal}");
+    assert!(samples >= 16000);
 }

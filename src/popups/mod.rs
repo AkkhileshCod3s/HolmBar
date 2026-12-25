@@ -38,7 +38,7 @@ pub enum PopupKind {
     /// Voice control's words, under a microphone: what it heard, is about to
     /// do, or what stands in its way. `hold`: stays while the worker waits.
     /// `link`: a `ms-settings:…` page a click opens (trouble only).
-    Voice { text: String, hold: bool, link: Option<String> },
+    Voice { text: String, hold: bool, link: Option<String>, choices: Option<crate::voice::Choices> },
 }
 
 const ERROR_MS: u64 = 5000;
@@ -103,6 +103,10 @@ pub struct PopupQueue {
 }
 
 impl PopupQueue {
+    pub fn choosing_app(&self) -> bool {
+        matches!(self.showing, Some((PopupKind::Voice { choices: Some(_), .. }, _)))
+    }
+
     pub fn push(&mut self, k: PopupKind, now_ms: u64, duration_ms: u64) {
         let dur = k.duration(duration_ms);
         if let Some((cur, deadline)) = &mut self.showing {
@@ -397,6 +401,11 @@ pub fn measure_layout(dwrite: &IDWriteFactory, cache: &TextCache, k: &PopupKind,
     if k.size() == SizeClass::Level {
         return (230.0, 38.0, 38.0);
     }
+    if let PopupKind::Voice { choices: Some(c), .. } = k {
+        let style = choice_style(Rgba(255, 255, 255, 255));
+        let w = c.labels.iter().map(|l| cache.measure_width(dwrite, l, &style) + 48.0).fold(380.0, f32::max);
+        return (w.min(max_w), 102.0, 102.0);
+    }
     let max_w = max_w.max(POPUP_MIN_W);
     let max_h = max_h.max(POPUP_MIN_H);
 
@@ -460,6 +469,27 @@ pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
     draw_scrolled(p, r, k, 0.0);
 }
 
+fn choice_style(color: Rgba) -> TextStyle {
+    TextStyle { size: 14.0, weight: 600, color, align: Align::Center, ..TextStyle::default() }
+}
+
+fn choice_row(r: RectF, i: usize) -> RectF {
+    RectF { x: r.x + 12.0, y: r.y + 10.0 + 44.0 * i as f32, w: r.w - 24.0, h: 38.0 }
+}
+
+pub fn choice_hit(r: RectF, x: f32, y: f32) -> Option<usize> {
+    (0..2).find(|&i| choice_row(r, i).contains(x, y))
+}
+
+#[test]
+fn choice_rows_exclude_shoulders_and_gap() {
+    let r = RectF { x: 14.0, y: 0.0, w: 380.0, h: 102.0 };
+    assert_eq!(choice_hit(r, 100., 28.), Some(0));
+    assert_eq!(choice_hit(r, 100., 72.), Some(1));
+    assert_eq!(choice_hit(r, 100., 51.), None);
+    assert_eq!(choice_hit(r, 23., 72.), None);
+}
+
 /// Draws a popup filling `r`, scrolled vertically by `scroll_y` DIPs when taller than `r.h`.
 pub fn draw_scrolled(p: &mut Painter, r: RectF, k: &PopupKind, scroll_y: f32) {
     let c = popup_content(k);
@@ -469,6 +499,14 @@ pub fn draw_scrolled(p: &mut Painter, r: RectF, k: &PopupKind, scroll_y: f32) {
     let theme = p.theme.clone();
     let accent = if matches!(k, PopupKind::Error(_)) { Rgba(0xFF, 0x6B, 0x6B, 0xFF) } else { theme.accent };
 
+    if let PopupKind::Voice { choices: Some(c), .. } = k {
+        for (i, label) in c.labels.iter().enumerate() {
+            let row = choice_row(r, i);
+            p.round_rect(row, 11.0, Rgba(accent.0, accent.1, accent.2, 0x39));
+            p.text(label, row, &choice_style(theme.text));
+        }
+        return;
+    }
     let is_rich = matches!(k, PopupKind::Voice { text, link: None, .. } if is_rich_voice_text(text));
     let tile_y = if is_rich {
         r.y + POPUP_PAD_Y
@@ -710,14 +748,14 @@ mod tests {
 
     #[test]
     fn voice_popup_shows_its_words_under_a_mic() {
-        let c = popup_content(&PopupKind::Voice { text: "Opening Visual Studio Code".into(), hold: false, link: None });
+        let c = popup_content(&PopupKind::Voice { choices: None, text: "Opening Visual Studio Code".into(), hold: false, link: None });
         assert_eq!((c.glyph, c.title.as_str(), c.detail.as_str(), c.level), ('\u{E720}', "Opening Visual Studio Code", "", None));
-        assert_eq!(PopupKind::Voice { text: "x".into(), hold: false, link: None }.size(), SizeClass::Popup);
+        assert_eq!(PopupKind::Voice { choices: None, text: "x".into(), hold: false, link: None }.size(), SizeClass::Popup);
         let mut q = PopupQueue::default();
-        q.push(PopupKind::Voice { text: "Listening…".into(), hold: true, link: None }, 0, 1500);
+        q.push(PopupKind::Voice { choices: None, text: "Listening…".into(), hold: true, link: None }, 0, 1500);
         assert!(q.current(VOICE_HOLD_MS - 1).is_some());
         assert!(q.current(VOICE_HOLD_MS + 1).is_none());
-        q.push(PopupKind::Voice { text: "Opening Notepad".into(), hold: false, link: None }, 0, 1500);
+        q.push(PopupKind::Voice { choices: None, text: "Opening Notepad".into(), hold: false, link: None }, 0, 1500);
         assert!(q.current(VOICE_MS - 1).is_some());
         assert!(q.current(VOICE_MS + 1).is_none());
     }
@@ -731,17 +769,33 @@ mod tests {
         let small = std::env::var("NP_WIDTH").is_ok_and(|w| w == "520");
         let text = if small { "Opening Visual Studio Code - Insiders" } else { "Listening…" };
         let w = if small { 496.0 } else { 380.0 };
-        shot::clear("popup-voice", w as u32, 60, |p| draw(p, RectF { x: 0.0, y: 0.0, w, h: 60.0 }, &PopupKind::Voice { text: text.into(), hold: false, link: None }));
+        shot::clear("popup-voice", w as u32, 60, |p| draw(p, RectF { x: 0.0, y: 0.0, w, h: 60.0 }, &PopupKind::Voice { choices: None, text: text.into(), hold: false, link: None }));
+    }
+
+    #[test]
+    #[ignore = "renders the two app buttons with Direct2D"]
+    fn picture_eva_choices() {
+        let choices = crate::voice::Choices {
+            id: 1, labels: ["Open Microsoft Edge".into(), "Open Microsoft Word".into()],
+        };
+        let k = PopupKind::Voice { text: String::new(), choices: Some(choices), hold: true, link: None };
+        let mut queue = PopupQueue::default();
+        queue.push(k.clone(), 0, 1500);
+        assert!(queue.choosing_app());
+        crate::ui::painter::shot::clear("eva-choices", 380, 102, |p| {
+            draw(p, RectF { x: 0., y: 0., w: 380., h: 102. }, &k);
+        });
+        assert!(queue.current(VOICE_HOLD_MS + 1).is_none());
     }
 
     #[test]
     fn voice_trouble_offers_a_settings_link() {
-        let k = PopupKind::Voice { text: "Allow Holmbar to use the microphone in Windows Settings.".into(), hold: true, link: Some("ms-settings:privacy-microphone".into()) };
+        let k = PopupKind::Voice { choices: None, text: "Allow Holmbar to use the microphone in Windows Settings.".into(), hold: true, link: Some("ms-settings:privacy-microphone".into()) };
         let c = popup_content(&k);
         assert_eq!(c.detail, "Click to open Settings");
         assert_eq!(k.size(), SizeClass::Popup);
         // Without a link there is no hint and nothing to click.
-        assert_eq!(popup_content(&PopupKind::Voice { text: "Listening…".into(), hold: true, link: None }).detail, "");
+        assert_eq!(popup_content(&PopupKind::Voice { choices: None, text: "Listening…".into(), hold: true, link: None }).detail, "");
     }
 
     #[test]
