@@ -35,6 +35,7 @@ pub enum Control {
     Panel(&'static str),
     /// Theme cards with colour swatches (top-level `theme`).
     Themes,
+    Pets,
     /// Apps whose copies the clipboard skips, as chips; × keeps them again.
     Skipped,
     /// Muted apps as chips; × unmutes.
@@ -83,7 +84,7 @@ impl Control {
     pub fn is_block(&self) -> bool {
         matches!(
             self,
-            Control::Themes
+            Control::Themes | Control::Pets
                 | Control::Muted
                 | Control::Skipped
                 | Control::DataFolder
@@ -605,6 +606,22 @@ pub fn pages() -> Vec<Page> {
                     toggle("notifications", "without_banners", |c| c.notifications.without_banners),
                 ),
                 row(k!("Muted apps"), k!("These never pop up"), Control::Muted),
+            ],
+        },
+        Page {
+            title: "Pets", glyph: '\u{E899}', subtitle: "Animated companions for your clock and taskbar",
+            colour: Rgba(0xFF, 0xB5, 0x78, 255),
+            rows: vec![
+                row("Show pets", "", toggle("island", "pets", |c| c.island.pets)),
+                row("Pet location", "", Control::Choice {
+                    table: "island", key: "pet_location",
+                    options: &[("both","Notch + taskbar"), ("notch","Notch only"), ("taskbar","Taskbar only")],
+                    get: |c| match c.island.pet_location.as_str() { "notch"=>"notch", "taskbar"=>"taskbar", _=>"both" },
+                }),
+                row("Choose a pet", "Select a companion or click a colour below it to change its coat.", Control::Pets),
+                row("Number of pets", "", slider("island","pet_count",1.,3.,1.,"",|c| c.island.pet_count as f32)),
+                row("Size", "", slider("island","pet_size",24.,48.,2.,"",|c| c.island.pet_size as f32)),
+                row("Speed", "", slider("island","pet_speed",50.,180.,5.,"%",|c| c.island.pet_speed as f32)),
             ],
         },
         Page { title: k!("Data & about"), glyph: '\u{E946}', subtitle: k!("Where things are kept, and the version"), colour: Rgba(0xA0, 0x71, 0x4F, 0xFF), rows: vec![row(k!("Data folder"), k!("Settings and clipboard history live here"), Control::DataFolder), row(k!("Updates"), "", Control::Updates)] },

@@ -103,6 +103,10 @@ pub struct PopupQueue {
 }
 
 impl PopupQueue {
+    pub fn has_voice(&self) -> bool {
+        matches!(self.showing, Some((PopupKind::Voice { .. }, _))) || self.waiting.iter().any(|(k, _)| matches!(k, PopupKind::Voice { .. }))
+    }
+
     pub fn choosing_app(&self) -> bool {
         matches!(self.showing, Some((PopupKind::Voice { choices: Some(_), .. }, _)))
     }

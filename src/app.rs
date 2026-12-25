@@ -57,6 +57,7 @@ const HOVER_ALPHA: u8 = 0x1C;
 
 const TIMER_COLLAPSE: usize = 1;
 const TIMER_POLL: usize = 2;
+const TIMER_PETS: usize = 16;
 const TIMER_POPUP: usize = 3;
 /// Twice a second while the open panel shows something that moves (seek bar, lyrics).
 const TIMER_TICK: usize = 4;
@@ -146,6 +147,7 @@ pub struct App {
     monitor_count: usize,
     size: SizeClass,
     presence: Presence,
+    pets: crate::pets::Stage,
     dwell: HoverDwell,
     /// Where the window currently is (physical px).
     window_rect: RectI,
@@ -500,6 +502,7 @@ impl App {
             monitor_count: monitors::enumerate().len(),
             size: SizeClass::Collapsed,
             presence: Presence::Normal,
+            pets: Default::default(),
             dwell: HoverDwell::default(),
             window_rect: RectI::default(),
             target_rect: RectI::default(),
@@ -1038,6 +1041,7 @@ impl App {
         let offset = Vector2 { x: (target.left - frame.left) as f32, y: (target.top - frame.top) as f32 };
         self.visual.set_shape(tsize, offset, radius, hang, shoulder, animate && !moved)?;
         self.visual.set_seen(seen, animate && !moved)?;
+        if size != SizeClass::Idle || self.target_rect != target { self.visual.remove_pets(); }
         self.size = size;
         self.target_rect = target;
         self.area = area;
@@ -1150,7 +1154,11 @@ impl App {
                 }
                 SizeClass::Idle => {
                     let dot = panels.iter().find_map(|p| p.strip_indicator());
-                    draw_idle(p, full, &theme, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
+                    let cfg = &self.cfg.current.island;
+                    let clock = if cfg.pets && cfg.pet_location != "taskbar" && !self.pets.fullscreen {
+                        crate::pets::clock_area(full)
+                    } else { full };
+                    draw_idle(p, clock, &theme, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
@@ -1892,6 +1900,7 @@ impl App {
     fn apply_visibility(&mut self) {
         let show = !self.paused && self.presence != Presence::Hidden;
         self.update_volume_keys();
+        self.pet_timer();
         let _ = self.visual.set_visible(show);
         unsafe {
             let _ = ShowWindow(self.hwnd(), if show { SW_SHOWNOACTIVATE } else { SW_HIDE });
@@ -1900,6 +1909,61 @@ impl App {
         self.set_polling(polls(show, self.paused, self.presence, follow, self.monitor_count));
         for p in self.panels.iter_mut() {
             p.on_visibility(show);
+        }
+    }
+
+    fn pet_timer(&mut self) {
+        unsafe {
+            if self.cfg.current.island.pets && !self.paused && !self.pets.fullscreen {
+                SetTimer(Some(self.hwnd()), TIMER_PETS, 66, None);
+            } else {
+                let _ = KillTimer(Some(self.hwnd()), TIMER_PETS);
+                self.pets.clear();
+                self.visual.remove_pets();
+            }
+        }
+    }
+
+    fn animate_pets(&mut self) {
+        if self.paused || self.pets.fullscreen || !self.cfg.current.island.pets {
+            return;
+        }
+        let cfg = &self.cfg.current;
+        let idle = self.size == SizeClass::Idle;
+        let voice = self.popups.has_voice()
+            || (cfg.voice.enabled
+                && matches!(
+                    crate::voice::status(),
+                    crate::voice::VoiceStatus::Listening | crate::voice::VoiceStatus::Processing
+                ));
+        if self.pets.tick(
+            &self.dev,
+            &self.text,
+            cfg.active_theme(),
+            &cfg.island,
+            self.monitor.rect,
+            self.target_rect,
+            self.monitor.scale,
+            idle,
+            voice,
+        ) && idle
+        {
+            let rect = self.target_rect;
+            let scale = self.monitor.scale;
+            let sh = crate::layout::shoulder_dip(&cfg.island, self.size);
+            let body = RectF {
+                x: sh,
+                y: 0.,
+                w: rect.width() as f32 / scale - 2. * sh,
+                h: rect.height() as f32 / scale,
+            };
+            if let Ok(surface) = self.visual.pet_surface(&self.dev, rect.width(), rect.height()) {
+                let _ = draw_on(surface, &self.dev.dwrite, &self.text, cfg.active_theme(), scale, |p| {
+                    self.pets.draw(p, body, &cfg.island);
+                });
+            }
+        } else {
+            self.visual.remove_pets();
         }
     }
 
@@ -1937,22 +2001,30 @@ impl App {
     /// Foreground hooks run only when something depends on them.
     fn update_foreground_watch(&self) {
         let i = &self.cfg.current.island;
-        if i.hide_in_fullscreen || i.fullscreen_clock || i.dodge != Dodge::Off || taskbar::enabled() {
+        if i.pets || i.hide_in_fullscreen || i.fullscreen_clock || i.dodge != Dodge::Off || taskbar::enabled() {
             foreground::start(self.hwnd());
         } else {
             foreground::stop();
         }
     }
 
-    fn compute_presence(&self) -> Presence {
+    fn compute_presence(&mut self) -> Presence {
         let cfg = &self.cfg.current.island;
         let screen = self.monitor.rect;
         let (fullscreen, maximized) = foreground::screen_state(&foreground::app_windows(screen), screen);
+        self.pets.fullscreen = fullscreen;
         presence(fullscreen, maximized, cfg)
     }
 
     fn on_foreground(&mut self) {
+        let was_full = self.pets.fullscreen;
         let new = self.compute_presence();
+        if self.cfg.current.island.pets && was_full != self.pets.fullscreen {
+            self.pet_timer();
+            if self.size == SizeClass::Idle {
+                self.redraw();
+            }
+        }
         if new == self.presence {
             return;
         }
@@ -2594,6 +2666,10 @@ impl App {
                 if self.tab_drag.is_none() && self.bar_drag.is_none() && !self.cursor_inside() && !self.panels[self.active].holds_open() {
                     self.collapse();
                 }
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_PETS => {
+                self.animate_pets();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_POLL => {

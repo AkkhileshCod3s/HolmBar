@@ -100,6 +100,7 @@ enum Hit {
     Slider(usize, RectF),
     Panel(&'static str, bool),
     Theme(String),
+    Coat(&'static str, &'static str),
     Unmute(String),
     /// Keep the clipboard copies of this app again.
     Unskip(String),
@@ -120,6 +121,7 @@ const TIMER_APPS: usize = 2;
 const CHECK_MS: u32 = 250;
 /// Redraws a switch while it slides.
 const TIMER_SLIDE: usize = 3;
+const TIMER_PETS: usize = 4;
 const SLIDE_FRAME_MS: u32 = 15;
 
 struct Win {
@@ -458,6 +460,11 @@ impl Win {
                 self.view.scroll -= delta / 120.0 * WHEEL_STEP;
                 self.redraw();
             }
+            WM_TIMER if wparam.0 == TIMER_PETS => {
+                if !unsafe { windows::Win32::UI::WindowsAndMessaging::IsIconic(self.hwnd) }.as_bool() {
+                    self.redraw();
+                }
+            }
             WM_TIMER if wparam.0 == TIMER_APPS => {
                 if !apps::looking() {
                     unsafe {
@@ -600,6 +607,13 @@ impl Win {
         match hit {
             Hit::Nav(i) => {
                 self.view.page = i;
+                unsafe {
+                    if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::Pets)) {
+                        SetTimer(Some(self.hwnd), TIMER_PETS, 83, None);
+                    } else {
+                        let _ = KillTimer(Some(self.hwnd), TIMER_PETS);
+                    }
+                }
                 self.view.scroll = 0.0;
                 self.view.apps_said = None;
                 if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::AiProviders)) {
@@ -629,6 +643,7 @@ impl Win {
                 self.start_slide("panels", name, on);
                 self.write_all("", &[("panels", &toml_array(&list)), ("panels_version", &config::PANELS_VERSION.to_string())]);
             }
+            Hit::Coat(kind, color) => self.write_all("island", &[("pet_kind", &toml_string(kind)), ("pet_color", &toml_string(color))]),
             Hit::Theme(name) => self.write("", "theme", &toml_string(&name)),
             Hit::Language(code) => self.write("general", "language", &toml_string(code)),
             Hit::Unmute(app) => {
@@ -805,8 +820,9 @@ impl View {
 
     fn draw_sidebar(&self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
         draw_brand(p);
+        let step = NAV_STEP.min((self.size.1 - NAV_TOP - 8.) / self.pages.len() as f32);
         for (i, page) in self.pages.iter().enumerate() {
-            let r = RectF { x: NAV_X, y: NAV_TOP + i as f32 * NAV_STEP, w: SIDEBAR_W - 2.0 * NAV_X, h: NAV_H };
+            let r = RectF { x: NAV_X, y: NAV_TOP + i as f32 * step, w: SIDEBAR_W - 2.0 * NAV_X, h: NAV_H.min(step - 2.) };
             self.draw_nav(p, r, page, i == self.page);
             hits.push((r, Hit::Nav(i)));
         }
@@ -960,6 +976,7 @@ impl View {
                 hits.extend(segs.into_iter().zip(options.iter()).map(|(s, (v, _))| (s, Hit::Choice(table, key, v))));
             }
             Control::Slider { .. } => self.draw_slider(p, right, cy, i, row, hits),
+            Control::Pets => self.draw_pets(p, r, hits),
             Control::Themes => self.draw_themes(p, r, hits),
             Control::Muted => {
                 let hint = tr("None. Use the bell-off button on a notification to mute its app.");
@@ -1039,6 +1056,65 @@ impl View {
         let st = TextStyle { size: 12.0, color: faint(0xC8), align: Align::Right, mono: true, ..TextStyle::default() };
         p.text(&format!("{}{unit}", slider_toml(v, *step)), RectF { x: track.x - VALUE_W, y: cy - 9.0, w: VALUE_W - 16.0, h: 18.0 }, &st);
         hits.push((hit, Hit::Slider(i, track)));
+    }
+
+    fn draw_pets(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        use crate::pets::*;
+        let cfg = &self.cfg.island;
+        let n = pet_columns(r.w);
+        let pitch = (r.w - 2. * INSET) / n as f32;
+        let style = TextStyle {
+            size: 12.,
+            weight: 600,
+            color: WHITE,
+            align: Align::Center,
+            ..Default::default()
+        };
+        let t = seconds() * cfg.pet_speed.clamp(50, 180) as f32 / 100.;
+        for (i, b) in BREEDS.iter().enumerate() {
+            let tile = RectF {
+                x: r.x + INSET + (i % n) as f32 * pitch + 3.,
+                y: r.y + 58. + (i / n) as f32 * 106.,
+                w: pitch - 6.,
+                h: 99.,
+            };
+            let on = b.name == chosen(cfg).name;
+            let mid = tile.x + tile.w / 2.;
+            let look = self.ptr.look(tile);
+            p.round_rect(tile, 10., lit(if on { 0x25 } else { 0x0B }, look));
+            if on {
+                p.round_rect_stroke(tile, 10., 1.6, p.theme.accent);
+            }
+            b.preview(p, mid, tile.y + 50., color(cfg), t + i as f32 * 0.47);
+            p.text(
+                b.name,
+                RectF {
+                    y: tile.y + 51.,
+                    h: 18.,
+                    ..tile
+                },
+                &style,
+            );
+            hits.push((RectF { h: 70., ..tile }, Hit::Choice("island", "pet_kind", b.name)));
+            for (j, key) in COLORS.iter().enumerate() {
+                let x = mid + (j as f32 - 1.) * 23.;
+                let y = tile.y + 83.;
+                if on && color(cfg) == j {
+                    p.circle(x, y, 8.5, WHITE);
+                    p.circle(x, y, 7., Rgba(32, 32, 32, 255));
+                }
+                p.circle(x, y, 5.8, b.coat(j));
+                hits.push((
+                    RectF {
+                        x: x - 11.,
+                        y: y - 11.,
+                        w: 22.,
+                        h: 22.,
+                    },
+                    Hit::Coat(b.name, key),
+                ));
+            }
+        }
     }
 
     fn draw_themes(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
@@ -1196,12 +1272,17 @@ fn language_height(w: f32) -> f32 {
 }
 
 /// How many fit side by side in a row this wide.
+fn pet_columns(w: f32) -> usize {
+    ((w - 2. * INSET) / 86.).floor().max(1.) as usize
+}
+
 fn themes_in_row(w: f32) -> usize {
     ((w - 2.0 * INSET + SWATCH_GAP) / (SWATCH_W + SWATCH_GAP)).max(1.0) as usize
 }
 
 fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
     match r.control {
+        Control::Pets => 68. + 106. * 13usize.div_ceil(pet_columns(w)) as f32,
         Control::Themes => 66.0 + cfg.themes.len().div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP,
         Control::AiAssistants => apps::assistants_height(cfg, w),
         Control::AiAdd => apps::add_height(cfg, w),
@@ -1358,6 +1439,12 @@ mod tests {
         let mut hits = Vec::new();
         crate::ui::painter::shot::take(name, W as u32, H as u32, |p| v.draw(p, true, &mut hits));
         hits
+    }
+
+    #[test]
+    fn pet_gallery_draws_all_coats() {
+        let hits = drawn("pets-gallery", &mut view("Pets", Pointer::default()));
+        assert_eq!(hits.iter().filter(|(_, h)| matches!(h, Hit::Coat(..))).count(), 39);
     }
 
     #[test]

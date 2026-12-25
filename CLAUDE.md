@@ -405,6 +405,18 @@ The Chat view itself is in `src/ai/panel.rs` (`View::Chat`), and its Settings
 page is `src/settings/ai_providers.rs`. Chat history is kept in memory only and
 cleared on reset or when the tab closes.
 
+## Pets
+
+Settings → Pets writes the optional pet keys under '[island]'. Defaults are
+off, one cat, and both locations. The original vector art and gait model
+live in src/pets. An independent idle surface underneath the clock draws
+only in the two side lanes. Tiny transparent tool windows carry pets during
+the drop and along a visible horizontal taskbar. A voice popup takes
+priority over placement. The pet timer stops on pause or fullscreen.
+The gallery animates only on its own page. No pet assets or downloads
+are needed when packaging. The ignored live_pet_overlay test briefly
+shows a click-through window.
+
 ## Voice control
 
 The portable bundle enables voice by default when both model sets and DLLs

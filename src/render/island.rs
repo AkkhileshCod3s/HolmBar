@@ -44,6 +44,7 @@ pub struct IslandVisual {
     backdrop: SpriteVisual,
     tint: SpriteVisual,
     content: SpriteVisual,
+    pets: Option<(SpriteVisual, CompositionDrawingSurface, i32, i32)>,
     /// The glass highlight under the hovered taskbar icon.
     hl: SpriteVisual,
     hl_geo: CompositionRoundedRectangleGeometry,
@@ -237,6 +238,7 @@ impl IslandVisual {
             backdrop,
             tint,
             content,
+            pets: None,
             hl,
             hl_geo,
             hl_on: false,
@@ -580,6 +582,31 @@ impl IslandVisual {
         brush.SetVerticalAlignmentRatio(0.0)?;
         self.content.SetBrush(&brush)?;
         self.content.SetSize(Vector2 { x: w, y: h })
+    }
+
+    /// The pet layer is allocated only on an idle clock that actually has
+    /// pets. Its tiny surface can change without redrawing the clock or tabs.
+    pub fn pet_surface(&mut self, dev: &RenderDevice, w: i32, h: i32) -> Result<&CompositionDrawingSurface> {
+        if self.pets.as_ref().is_none_or(|(_, _, pw, ph)| (*pw, *ph) != (w, h)) {
+            self.remove_pets();
+            let c = &dev.compositor;
+            let layer = c.CreateSpriteVisual()?;
+            let surface = dev.create_surface(w as f32, h as f32)?;
+            layer.SetBrush(&c.CreateSurfaceBrushWithSurface(&surface)?)?;
+            layer.SetSize(Vector2 { x: w as f32, y: h as f32 })?;
+            let pin = c.CreateExpressionAnimationWithExpression(&HSTRING::from("content.Offset"))?;
+            pin.SetReferenceParameter(&HSTRING::from("content"), &self.content)?;
+            layer.StartAnimation(&HSTRING::from("Offset"), &pin)?;
+            self.island.Children()?.InsertBelow(&layer, &self.content)?;
+            self.pets = Some((layer, surface, w, h));
+        }
+        Ok(&self.pets.as_ref().unwrap().1)
+    }
+
+    pub fn remove_pets(&mut self) {
+        if let Some((layer, ..)) = self.pets.take() {
+            let _ = self.island.Children().and_then(|kids| kids.Remove(&layer));
+        }
     }
 
     pub fn content_surface(&self) -> &CompositionDrawingSurface {
