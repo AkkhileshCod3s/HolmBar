@@ -101,14 +101,15 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
     match size {
         SizeClass::Slim => (cfg.slim_w, cfg.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX)),
         SizeClass::Idle => {
+            let extra = if cfg.pets && cfg.pet_location != "taskbar" { 48.0 } else { 0.0 };
             let scale = cfg.clock_scale();
             let shoulders = 2.0 * shoulder_dip(cfg, size);
             if scale <= 1.0 {
-                ((IDLE_WIDTH + shoulders).min(cfg.collapsed_w), IDLE_HEIGHT.min(cfg.collapsed_h))
+                ((IDLE_WIDTH + shoulders).min(cfg.collapsed_w) + extra, IDLE_HEIGHT.min(cfg.collapsed_h))
             } else {
                 // Scaled idle clock (#62) is allowed to grow past the default collapsed size,
                 // while staying within the open island's bounds.
-                let w = (IDLE_WIDTH * scale + shoulders).min(cfg.expanded_w.max(OPEN_WIDTH_MIN));
+                let w = (IDLE_WIDTH * scale + shoulders + extra).min(cfg.expanded_w.max(OPEN_WIDTH_MIN));
                 let h = (IDLE_HEIGHT * scale).min(cfg.expanded_h);
                 (w, h)
             }

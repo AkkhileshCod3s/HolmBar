@@ -29,6 +29,7 @@ mod store;
 mod support;
 mod taskbar;
 mod popups;
+mod pets;
 mod presence;
 mod preview;
 mod render;

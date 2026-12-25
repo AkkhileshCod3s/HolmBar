@@ -171,6 +171,13 @@ pub struct IslandCfg {
     pub reserve: bool,
     /// Size of the closed idle clock, in percent (`100..=150`) (#62).
     pub clock_size: f32,
+    pub pets: bool,
+    pub pet_kind: String,
+    pub pet_color: String,
+    pub pet_location: String,
+    pub pet_count: u8,
+    pub pet_size: u8,
+    pub pet_speed: u8,
 }
 
 /// Bounds for `[island] clock_size` (percent).
@@ -209,6 +216,13 @@ impl Default for IslandCfg {
             music_title: false,
             reserve: false,
             clock_size: CLOCK_SIZE_MIN,
+            pets: false,
+            pet_kind: "Cat".into(),
+            pet_color: "natural".into(),
+            pet_location: "both".into(),
+            pet_count: 1,
+            pet_size: 32,
+            pet_speed: 100,
         }
     }
 }

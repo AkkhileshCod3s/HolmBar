@@ -457,6 +457,64 @@ pub fn shutdown() {
     run(Deferred::Shutdown);
 }
 
+/// Read existing geometry without borrowing the dock across a window call.
+pub fn pet_lane(screen: RectI) -> Option<RectI> {
+    HOST.with(|host| {
+        let host = host.try_borrow().ok()?;
+        let bar = host.as_ref()?.bars.iter().find(|b| b.monitor.rect == screen)?;
+        if bar.hiding.place() != Place::Out || bar.side.is_vertical() {
+            return None;
+        }
+        let r = bar.dock()?;
+        Some(pet_bounds(screen, r, bar.part_on_screen(BarHit::Clock)))
+    })
+}
+
+fn pet_bounds(screen: RectI, mut r: RectI, clock: Option<RectI>) -> RectI {
+    if r.width() < screen.width() - 2 {
+        r.left = screen.left;
+        r.right = screen.right;
+    }
+    if let Some(clock) = clock {
+        // Keep to the longer uninterrupted stretch of the dock.
+        if clock.left - r.left >= r.right - clock.right {
+            r.right = clock.left;
+        } else {
+            r.left = clock.right;
+        }
+    }
+    r
+}
+
+#[test]
+fn pet_bounds_include_space_beside_a_fitted_bar_but_stop_at_the_clock() {
+    let screen = RectI {
+        left: -1920,
+        top: 0,
+        right: 0,
+        bottom: 1080,
+    };
+    let bar = RectI {
+        left: -1400,
+        top: 1010,
+        right: -520,
+        bottom: 1070,
+    };
+    let clock = RectI {
+        left: -610,
+        right: -530,
+        ..bar
+    };
+    let lane = pet_bounds(screen, bar, Some(clock));
+    assert_eq!((lane.left, lane.right), (screen.left, clock.left));
+    let full = RectI {
+        left: screen.left,
+        right: screen.right,
+        ..bar
+    };
+    assert_eq!(pet_bounds(screen, full, None), full);
+}
+
 /// Whether our bar is replacing Windows' right now (not a preview).
 pub fn enabled() -> bool {
     ENABLED.get()
