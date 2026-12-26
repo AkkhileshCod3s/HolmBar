@@ -16,9 +16,10 @@ pub enum Job {
     Search = 1,
     Screenshot = 2,
     Voice = 3,
+    Dictate = 4,
 }
 
-pub const JOBS: [Job; 3] = [Job::Search, Job::Screenshot, Job::Voice];
+pub const JOBS: [Job; 4] = [Job::Search, Job::Screenshot, Job::Voice, Job::Dictate];
 
 impl Job {
     pub fn from_id(id: usize) -> Option<Job> {
@@ -59,6 +60,9 @@ fn key_name(vk: u16) -> String {
 }
 
 impl Hotkey {
+    pub fn trigger(self) -> Option<u16> {
+        self.0.map(|(_, vk)| vk)
+    }
     /// `"ctrl+shift+x"`, or `"off"`. A letter alone (or with Shift only)
     /// would be lost for typing, so it is refused.
     pub fn parse(s: &str) -> Option<Hotkey> {
@@ -114,13 +118,22 @@ pub struct Hotkeys([Hotkey; JOBS.len()]);
 
 impl Hotkeys {
     // Release changed chords first so a swap can't conflict with our own keys.
-    pub fn sync(&mut self, hwnd: HWND, keys: [Hotkey; JOBS.len()]) -> Vec<Hotkey> {
+    pub fn sync(&mut self, hwnd: HWND, mut keys: [Hotkey; JOBS.len()]) -> Vec<Hotkey> {
+        // A hand-edited conflict must never displace an existing shortcut.
+        let mut refused = Vec::new();
+        for i in 1..keys.len() {
+            if keys[i].0.is_some() && keys[..i].contains(&keys[i]) {
+                refused.push(keys[i]);
+                keys[i] = Hotkey::default();
+            }
+        }
         for (job, key) in JOBS.into_iter().zip(keys) {
             if self.0[job as usize - 1] != key {
                 self.set(hwnd, job, Hotkey::default());
             }
         }
-        JOBS.into_iter().zip(keys).filter_map(|(job, key)| (!self.set(hwnd, job, key)).then_some(key)).collect()
+        refused.extend(JOBS.into_iter().zip(keys).filter_map(|(job, key)| (!self.set(hwnd, job, key)).then_some(key)));
+        refused
     }
 
     /// Registers `key` for `job` in place of its old one; false when
@@ -170,13 +183,17 @@ mod tests {
     use super::*;
 
     #[test]
-    #[ignore = "temporarily registers three global chords on a hidden window"]
+    #[ignore = "temporarily registers four global chords on a hidden window"]
     fn live_shortcuts_register_swap_and_release() {
         use windows::Win32::UI::WindowsAndMessaging::DestroyWindow;
         let hwnd = crate::window::overlay::create().unwrap();
         let mut keys = Hotkeys::default();
-        let mut chords = ["ctrl+alt+shift+f17", "ctrl+alt+shift+f18", "ctrl+alt+shift+f19"].map(|s| Hotkey::parse(s).unwrap());
+        let mut chords = ["ctrl+alt+shift+f17", "ctrl+alt+shift+f18", "ctrl+alt+shift+f19", "ctrl+alt+shift+f20"].map(|s| Hotkey::parse(s).unwrap());
         assert!(keys.sync(hwnd, chords).is_empty());
+        let mut clash = chords;
+        clash[3] = chords[0];
+        assert_eq!(keys.sync(hwnd, clash), vec![chords[0]]);
+        assert_eq!(keys.0[3], Hotkey::default());
         chords.swap(0, 2);
         assert!(keys.sync(hwnd, chords).is_empty());
         assert!(keys.sync(hwnd, Default::default()).is_empty());

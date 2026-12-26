@@ -128,9 +128,12 @@ fn run() -> Result<()> {
         if let Some(e) = cfg_err {
             log::debug(&e.to_string());
         }
+        let offer = !cfg.voice.enabled && !config::config_path().exists() && !config::data_dir().join("voice-offered").exists();
         let app = app::App::new(cfg, tx, rx, mutex)?;
         window::overlay::attach(hwnd, Box::new(app));
-        if launch::opens_settings(args, false) {
+        if offer {
+            let _ = PostMessageW(Some(hwnd), events::WM_APP_SHOW, WPARAM(2), LPARAM(0));
+        } else if launch::opens_settings(args, false) {
             let _ = PostMessageW(Some(hwnd), events::WM_APP_SHOW, WPARAM(1), LPARAM(0));
         }
 

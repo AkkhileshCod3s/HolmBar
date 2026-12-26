@@ -643,11 +643,7 @@ impl App {
         // A change to the self-test settings also needs a fresh worker.
         let v = &self.cfg.current.voice;
         log::debug(&format!("voice: config enabled={}", v.enabled));
-        let paths = crate::voice::sherpa::SherpaPaths {
-            sherpa_dir: v.sherpa_dir.clone(),
-            kws_model_dir: v.kws_model_dir.clone(),
-            asr_model_dir: v.asr_model_dir.clone(),
-        };
+        let paths = crate::voice::sherpa::SherpaPaths::from_config(v);
         let want = (v.debug, v.wake_confidence == crate::config::WakeConfidence::Low);
         if v.enabled && self.voice.as_ref().is_none_or(|w| !w.is_alive() || w.tuning() != (want.0, want.1, &paths)) {
             self.voice = None;
@@ -676,6 +672,7 @@ impl App {
             match job {
                 Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
+                Job::Dictate if self.cfg.current.voice.enabled => self.cfg.current.voice.dictation_key,
                 Job::Voice if self.cfg.current.voice.enabled => self.cfg.current.voice.hotkey,
                 _ => Default::default(),
             }
@@ -2282,8 +2279,11 @@ impl App {
             }
             WM_APP_SHOW => {
                 self.set_paused(false);
-                // Only an explicit Settings request or a manual relaunch sends this.
-                self.open_settings();
+                if wparam.0 == 2 {
+                    crate::settings::window::offer_voice(&self.dev);
+                } else {
+                    self.open_settings();
+                }
                 Some(LRESULT(0))
             }
             WM_APP_ANIM_DONE => {
@@ -2494,16 +2494,20 @@ impl App {
                 match Job::from_id(wparam.0) {
                     Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
                     Some(Job::Screenshot) => self.take_shot(false),
+                    Some(Job::Dictate) => {
+                        let cfg = &self.cfg.current.voice;
+                        if let Some(v) = &self.voice
+                            && let Some(vk) = cfg.dictation_key.trigger()
+                        {
+                            v.dictate(vk, cfg.dictation_mode == "hold");
+                        }
+                    }
                     Some(Job::Voice) => {
                         if let Some(v) = &self.voice {
                             if !v.command() && self.cfg.current.voice.enabled {
                                 log::debug("voice: restarting stopped worker on hotkey");
                                 let vcfg = &self.cfg.current.voice;
-                                let paths = crate::voice::sherpa::SherpaPaths {
-                                    sherpa_dir: vcfg.sherpa_dir.clone(),
-                                    kws_model_dir: vcfg.kws_model_dir.clone(),
-                                    asr_model_dir: vcfg.asr_model_dir.clone(),
-                                };
+                                let paths = crate::voice::sherpa::SherpaPaths::from_config(vcfg);
                                 self.voice = None;
                                 let fresh = crate::voice::engine::VoiceWatch::start(
                                     self.tx.clone(),
@@ -2826,6 +2830,7 @@ impl App {
 
 impl Drop for App {
     fn drop(&mut self) {
+        crate::voice::downloads::shutdown();
         taskbar::shutdown();
         tools::convert::end();
         foreground::stop();

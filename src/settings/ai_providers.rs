@@ -3,7 +3,7 @@
 //! name and base URL. The key box always starts empty: a saved key is never
 //! put back on the screen in full, never logged, never copied out.
 
-use super::widgets::{self, INSET, Pointer, R_CONTROL, WHITE, faint};
+use super::widgets::{self, INSET, Pointer, R_CONTROL, faint};
 use crate::ai::chat::keys::{self, CUSTOM, KeyEntry};
 use crate::ai::chat::providers::{self, OLLAMA, Provider};
 use crate::config::Rgba;
@@ -327,7 +327,7 @@ pub fn draw(p: &mut Painter, ptr: &Pointer, r: RectF, forms: &mut [Form], hits: 
             widgets::hairline(p, x0, y - FORM_GAP / 2.0, w);
         }
         let prov = f.provider;
-        let name = TextStyle { size: 12.5, weight: 600, color: WHITE, ..TextStyle::default() };
+        let name = TextStyle { size: 12.5, weight: 600, color: faint(255), ..TextStyle::default() };
         p.text(prov.name, RectF { x: x0, y, w: w * 0.5, h: NAME_H }, &name);
         if !f.masked.is_empty() {
             let masked = TextStyle { size: 12.0, color: faint(0x9E), align: Align::Right, mono: true, ..TextStyle::default() };

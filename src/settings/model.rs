@@ -19,6 +19,7 @@ fn panel_words(id: PanelId) -> &'static str {
 
 const SEARCH_KEYS: &[(&str, &str)] = &[("alt+space", k!("Alt+Space")), ("ctrl+space", k!("Ctrl+Space")), ("off", k!("Off"))];
 const SHOT_KEYS: &[(&str, &str)] = &[("ctrl+printscreen", k!("Ctrl+Print Screen")), ("ctrl+shift+s", k!("Ctrl+Shift+S")), ("off", k!("Off"))];
+const DICTATION_KEYS: &[(&str, &str)] = &[("ctrl+alt+d", "Ctrl+Alt+D"), ("ctrl+shift+space", "Ctrl+Shift+Space"), ("alt+f9", "Alt+F9"), ("off", "Off")];
 const VOICE_KEYS: &[(&str, &str)] = &[("ctrl+alt+h", k!("Ctrl+Alt+H")), ("ctrl+alt+space", k!("Ctrl+Alt+Space")), ("off", k!("Off"))];
 
 /// Which of `options` is in use; none when config.toml has other keys.
@@ -36,6 +37,7 @@ pub enum Control {
     /// Theme cards with colour swatches (top-level `theme`).
     Themes,
     Pets,
+    Models,
     /// Apps whose copies the clipboard skips, as chips; × keeps them again.
     Skipped,
     /// Muted apps as chips; × unmutes.
@@ -84,7 +86,9 @@ impl Control {
     pub fn is_block(&self) -> bool {
         matches!(
             self,
-            Control::Themes | Control::Pets
+            Control::Themes
+                | Control::Pets
+                | Control::Models
                 | Control::Muted
                 | Control::Skipped
                 | Control::DataFolder
@@ -464,6 +468,42 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Size"), k!("How thick the dock is"), slider("taskbar", "height", 32.0, 72.0, 2.0, "", |c| c.taskbar.height_dip())),
                 row(k!("Icon size"), k!("How large the app icons are"), slider("taskbar", "icons", 100.0, 150.0, 10.0, "%", |c| c.taskbar.icons.clamp(100.0, 150.0))),
                 row(k!("Gap from edge"), k!("Space between an island dock and the screen edge"), slider("taskbar", "gap", 0.0, 24.0, 1.0, "", |c| c.taskbar.gap.clamp(0.0, 24.0))),
+            ],
+        },
+        Page {
+            title: "Voice",
+            glyph: '\u{E720}',
+            subtitle: "Local speech recognition for commands, questions and dictation",
+            colour: Rgba(47, 130, 174, 255),
+            rows: vec![
+                row("Hey Eva", "Only question text goes to your configured chat provider.", toggle("voice", "enabled", |c| c.voice.enabled)),
+                row("Speech models", "", Control::Models),
+                row(
+                    "Dictation shortcut",
+                    "",
+                    Control::Choice {
+                        table: "voice",
+                        key: "dictation_key",
+                        options: DICTATION_KEYS,
+                        get: |c| chosen_key(DICTATION_KEYS, c.voice.dictation_key),
+                    },
+                ),
+                row(
+                    "Recording mode",
+                    "Up to 17 seconds per phrase.",
+                    Control::Choice {
+                        table: "voice",
+                        key: "dictation_mode",
+                        options: &[("hold", "Hold to talk"), ("toggle", "Press to toggle")],
+                        get: |c| if c.voice.dictation_mode == "toggle" { "toggle" } else { "hold" },
+                    },
+                ),
+                row(
+                    "Restart listening",
+                    "",
+                    Control::Choice { table: "voice", key: "hotkey", options: VOICE_KEYS, get: |c| chosen_key(VOICE_KEYS, c.voice.hotkey) },
+                ),
+                row("Voice diagnostics", "Save filtered command events locally. No audio is saved.", toggle("voice", "debug", |c| c.voice.debug)),
             ],
         },
         Page {

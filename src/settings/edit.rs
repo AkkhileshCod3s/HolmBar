@@ -158,6 +158,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn managed_voice_choices_round_trip() {
+        let mut text = "[voice]\nenabled = false\n".to_owned();
+        for id in crate::voice::catalog::IDS {
+            text = set_value(&text, "voice", "model", &toml_string(id));
+            text = set_value(&text, "voice", "enabled", "true");
+            text = set_value(&text, "voice", "dictation_mode", "\"toggle\"");
+            text = set_value(&text, "voice", "dictation_key", "\"alt+f9\"");
+            let cfg = crate::config::parse(&text).unwrap().voice;
+            assert!(cfg.enabled && cfg.model == id && cfg.dictation_mode == "toggle");
+            assert_eq!(cfg.dictation_key, crate::window::hotkeys::Hotkey::parse("alt+f9").unwrap());
+            text = set_value(&text, "voice", "enabled", "false");
+            assert!(!crate::config::parse(&text).unwrap().voice.enabled);
+        }
+    }
+
+    #[test]
     fn replaces_a_key_in_its_table_and_keeps_comments() {
         let t = "# mine\n[island]\n# delay\nhover_delay_ms = 250 # fast\nshape = \"hanging\"\n";
         assert_eq!(

@@ -100,6 +100,7 @@ enum Hit {
     Slider(usize, RectF),
     Panel(&'static str, bool),
     Theme(String),
+    Model(super::voice::Action),
     Coat(&'static str, &'static str),
     Unmute(String),
     /// Keep the clipboard copies of this app again.
@@ -121,6 +122,7 @@ const TIMER_APPS: usize = 2;
 const CHECK_MS: u32 = 250;
 /// Redraws a switch while it slides.
 const TIMER_SLIDE: usize = 3;
+const TIMER_LIBRARY: usize = 5;
 const TIMER_PETS: usize = 4;
 const SLIDE_FRAME_MS: u32 = 15;
 
@@ -146,6 +148,7 @@ struct Win {
 struct View {
     pages: Vec<Page>,
     page: usize,
+    library: super::voice::Library,
     cfg: Config,
     scroll: f32,
     /// Slider being dragged: (row index, track, value shown).
@@ -179,6 +182,21 @@ pub fn open(dev: &RenderDevice) {
     }
     if let Err(e) = create(dev) {
         log::debug(&format!("settings window failed: {e}"));
+    }
+}
+
+pub fn offer_voice(dev: &RenderDevice) {
+    open(dev);
+    let h = OPEN.get();
+    if h == 0 {
+        return;
+    }
+    if let Some(w) = state(HWND(h as *mut _)) {
+        w.view.page = w.view.pages.iter().position(|p| p.title == "Voice").unwrap_or(0);
+        w.view.library.offer = true;
+        w.view.scroll = 0.;
+        w.redraw();
+        let _ = std::fs::write(crate::config::data_dir().join("voice-offered"), []);
     }
 }
 
@@ -268,16 +286,16 @@ pub fn raise(h: HWND) {
 const CAPTION: u32 = 0xFFFF_FFFF;
 const CAPTION_TEXT: u32 = 0xFFFF_FFFF;
 
-/// The window's colour where Windows shows no Mica (transparency off).
-const SOLID: Rgba = Rgba(0x20, 0x20, 0x20, 0xFF);
-
-/// Dark title bar and Windows 11's Mica behind the whole window.
+/// Follow the Windows app theme for both Settings and setup.
 pub fn glass(hwnd: HWND) {
+    use windows::UI::ViewManagement::{UIColorType, UISettings};
+    let light = UISettings::new().and_then(|ui| ui.GetColorValue(UIColorType::Background)).is_ok_and(|c| c.G > 128);
+    widgets::LIGHT.set(light);
     unsafe {
-        let dark = BOOL(1);
+        let dark = BOOL((!light) as i32);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&dark as *const BOOL).cast(), size_of::<BOOL>() as u32);
         // Older Windows 11 builds ignore these and keep the dark title bar.
-        for (attr, color) in [(DWMWA_CAPTION_COLOR, CAPTION), (DWMWA_TEXT_COLOR, CAPTION_TEXT)] {
+        for (attr, color) in [(DWMWA_CAPTION_COLOR, if light { 0xf8f6f4 } else { CAPTION }), (DWMWA_TEXT_COLOR, if light { 0x201810 } else { CAPTION_TEXT })] {
             let _ = DwmSetWindowAttribute(hwnd, attr, (&color as *const u32).cast(), size_of::<u32>() as u32);
         }
         let kind = DWMSBT_MAINWINDOW;
@@ -334,7 +352,20 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, ai: ai_providers::load_forms(), apps_said: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None },
+            view: View {
+                library: Default::default(),
+                pages: pages(),
+                page: 0,
+                cfg: read_config(),
+                scroll: 0.0,
+                drag: None,
+                provider: 0,
+                ai: ai_providers::load_forms(),
+                apps_said: None,
+                ptr: Pointer::default(),
+                size: (0.0, 0.0),
+                flip: None,
+            },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -346,6 +377,10 @@ impl Win {
     fn handle(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
         match msg {
             WM_SIZE => self.layout(),
+            windows::Win32::UI::WindowsAndMessaging::WM_SETTINGCHANGE => {
+                glass(self.hwnd);
+                self.redraw();
+            }
             WM_DPICHANGED => {
                 self.scale = (wparam.0 & 0xFFFF) as f32 / 96.0;
                 let r = unsafe { &*(lparam.0 as *const RECT) };
@@ -460,6 +495,17 @@ impl Win {
                 self.view.scroll -= delta / 120.0 * WHEEL_STEP;
                 self.redraw();
             }
+            WM_TIMER if wparam.0 == TIMER_LIBRARY => {
+                self.redraw();
+                if !crate::voice::downloads::state().busy
+                    && !matches!(crate::voice::status(), crate::voice::VoiceStatus::Starting)
+                    && self.view.cfg.voice.enabled == (crate::voice::status() != crate::voice::VoiceStatus::Off)
+                {
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd), TIMER_LIBRARY);
+                    }
+                }
+            }
             WM_TIMER if wparam.0 == TIMER_PETS => {
                 if !unsafe { windows::Win32::UI::WindowsAndMessaging::IsIconic(self.hwnd) }.as_bool() {
                     self.redraw();
@@ -572,15 +618,13 @@ impl Win {
     }
 
     fn redraw(&mut self) {
-        let accent = self.view.cfg.active_theme().accent;
-        let theme = Theme { text: WHITE, subtext: faint(0x9E), accent: Rgba(accent.0, accent.1, accent.2, 0xFF), ..Theme::default() };
+        let theme = Theme { text: faint(255), subtext: faint(0x9E), accent: widgets::accent(), ..Theme::default() };
         let mut hits = Vec::new();
         let surface = self.surface.clone();
         let dwrite = self.dev.dwrite.clone();
         self.view.clamp_scroll();
-        let blur = crate::render::transparency_enabled();
         let view = &mut self.view;
-        let res = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| view.draw(p, !blur, &mut hits));
+        let res = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| view.draw(p, &mut hits));
         if let Err(e) = res {
             log::debug(&format!("settings draw failed: {e}"));
         }
@@ -605,7 +649,18 @@ impl Win {
             return;
         };
         match hit {
+            Hit::Model(a) => self.model_action(a),
             Hit::Nav(i) => {
+                self.view.library.confirm = None;
+                if self.view.pages[i].title == "Voice" && crate::voice::downloads::state().busy {
+                    unsafe {
+                        SetTimer(Some(self.hwnd), TIMER_LIBRARY, 200, None);
+                    }
+                } else {
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd), TIMER_LIBRARY);
+                    }
+                }
                 self.view.page = i;
                 unsafe {
                     if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::Pets)) {
@@ -628,9 +683,30 @@ impl Win {
                     }
                 }
             }
+            Hit::Toggle("voice", "enabled", true) if !self.can_enable() => {
+                self.view.page = self.view.pages.iter().position(|p| p.title == "Voice").unwrap_or(0);
+                self.view.scroll = 0.;
+                self.view.library.message = Some("Download a model, then select Use to start listening.");
+            }
             Hit::Toggle(t, k, on) => {
                 self.start_slide(t, k, on);
+                if t == "voice" && k == "enabled" {
+                    self.view.library.message = None;
+                    unsafe {
+                        SetTimer(Some(self.hwnd), TIMER_LIBRARY, 350, None);
+                    }
+                }
                 self.write(t, k, &on.to_string());
+            }
+            Hit::Choice("voice", "dictation_key", v) => {
+                let c = &self.view.cfg;
+                let key = crate::window::hotkeys::Hotkey::parse(v).unwrap_or_default();
+                if key != Default::default() && [c.voice.hotkey, c.search.key, c.screenshots.key].contains(&key) {
+                    self.view.library.message = Some("Shortcut in use. Choose a different dictation key.");
+                } else {
+                    self.view.library.message = None;
+                    self.write("voice", "dictation_key", &toml_string(v));
+                }
             }
             Hit::Choice(t, k, v) => self.write(t, k, &toml_string(v)),
             Hit::Panel(name, on) => {
@@ -707,6 +783,54 @@ impl Win {
         // The forms keep their order, so each keeps its last word.
         for (f, s) in self.view.ai.iter_mut().zip(said) {
             f.status = s;
+        }
+    }
+
+    fn can_enable(&self) -> bool {
+        let cfg = &self.view.cfg.voice;
+        if let Some(i) = crate::voice::catalog::index(&cfg.model) {
+            return crate::voice::downloads::installed(i);
+        }
+        !cfg.sherpa_dir.is_empty() || crate::voice::sherpa::bundled_files_present()
+    }
+
+    fn model_action(&mut self, a: super::voice::Action) {
+        use super::voice::Action::*;
+        use crate::voice::{catalog, downloads};
+        let prior = self.view.library.confirm.take();
+        self.view.library.message = None;
+        match a {
+            Skip => unsafe {
+                let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(self.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+            },
+            Download(i) => {
+                self.view.library.offer = false;
+                downloads::start(i);
+                unsafe {
+                    SetTimer(Some(self.hwnd), TIMER_LIBRARY, 200, None);
+                }
+            }
+            Pause => downloads::pause(),
+            Cancel => downloads::cancel(),
+            Remove(i) => self.view.library.confirm = Some(i),
+            Delete(i) if prior == Some(i) => {
+                let v = &self.view.cfg.voice;
+                self.view.library.message = Some(if v.enabled && v.model == catalog::IDS[i] {
+                    "Disable voice before deleting the active model."
+                } else {
+                    downloads::delete(i).err().unwrap_or("Model deleted.")
+                });
+            }
+            Use(i) if downloads::installed(i) => {
+                self.view.library.offer = false;
+                self.write_all("voice", &[("model", &toml_string(catalog::IDS[i])), ("enabled", "true")]);
+                unsafe {
+                    SetTimer(Some(self.hwnd), TIMER_LIBRARY, 350, None);
+                }
+                self.view.library.message = Some("Model selected. Say “Hey Eva” when listening starts.");
+            }
+            Legacy => self.write_all("voice", &[("model", "\"bundled\""), ("enabled", "true")]),
+            _ => {}
         }
     }
 
@@ -808,12 +932,11 @@ impl Win {
 }
 
 impl View {
-    /// The whole window; `backdrop` when Windows paints no glass behind it.
-    fn draw(&mut self, p: &mut Painter, backdrop: bool, hits: &mut Vec<(RectF, Hit)>) {
+    fn draw(&mut self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
         let (w, h) = self.size;
-        if backdrop {
-            p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, SOLID);
-        }
+        background(p, w, h);
+        p.round_rect(RectF { x: 0., y: 0., w: SIDEBAR_W, h }, 0., faint(7));
+        p.round_rect(RectF { x: SIDEBAR_W, y: 0., w: 1., h }, 0., faint(18));
         self.draw_sidebar(p, hits);
         self.draw_page(p, RectF { x: SIDEBAR_W, y: 0.0, w: w - SIDEBAR_W, h }, hits);
     }
@@ -976,6 +1099,7 @@ impl View {
                 hits.extend(segs.into_iter().zip(options.iter()).map(|(s, (v, _))| (s, Hit::Choice(table, key, v))));
             }
             Control::Slider { .. } => self.draw_slider(p, right, cy, i, row, hits),
+            Control::Models => self.library.draw(p, r, &self.cfg, &self.ptr, |rect, a| hits.push((rect, Hit::Model(a)))),
             Control::Pets => self.draw_pets(p, r, hits),
             Control::Themes => self.draw_themes(p, r, hits),
             Control::Muted => {
@@ -1017,7 +1141,7 @@ impl View {
         let w = r.w - 2.0 * INSET - if room > 0.0 { room + 16.0 } else { 0.0 };
         let has_desc = !row.desc.is_empty();
         let top = if row.control.is_block() || has_desc { r.y + 12.0 } else { r.y + (r.h - 20.0) / 2.0 };
-        let label = TextStyle { size: 14.0, color: WHITE, ..TextStyle::default() };
+        let label = TextStyle { size: 14.0, color: faint(255), ..TextStyle::default() };
         p.text(tr(row.label), RectF { x: r.x + INSET, y: top, w, h: 20.0 }, &label);
         if has_desc {
             let d = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
@@ -1063,13 +1187,7 @@ impl View {
         let cfg = &self.cfg.island;
         let n = pet_columns(r.w);
         let pitch = (r.w - 2. * INSET) / n as f32;
-        let style = TextStyle {
-            size: 12.,
-            weight: 600,
-            color: WHITE,
-            align: Align::Center,
-            ..Default::default()
-        };
+        let style = TextStyle { size: 12., weight: 600, color: faint(255), align: Align::Center, ..Default::default() };
         let t = seconds() * cfg.pet_speed.clamp(50, 180) as f32 / 100.;
         for (i, b) in BREEDS.iter().enumerate() {
             let tile = RectF {
@@ -1169,7 +1287,7 @@ impl View {
             p.text(hint, RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: 20.0 }, &st);
             return;
         }
-        let st = TextStyle { size: 12.0, color: WHITE, ..TextStyle::default() };
+        let st = TextStyle { size: 12.0, color: faint(255), ..TextStyle::default() };
         let mut x = r.x + INSET;
         for app in list {
             let w = p.text_width(app, &st).ceil() + 40.0;
@@ -1209,15 +1327,26 @@ fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, colour: Rgba, glyph
         let bar = RectF { x: r.x, y: r.y + (r.h - NAV_BAR_H) / 2.0, w: NAV_BAR_W, h: NAV_BAR_H };
         p.round_rect(bar, NAV_BAR_W / 2.0, p.theme.accent);
     }
-    p.icon(glyph, RectF { x: r.x + 14.0, w: NAV_ICON, ..r }, NAV_ICON, colour);
-    let st = TextStyle { size: 14.0, color: WHITE, ..TextStyle::default() };
+    p.icon(
+        glyph,
+        RectF { x: r.x + 14.0, w: NAV_ICON, ..r },
+        NAV_ICON,
+        if on {
+            p.theme.accent
+        } else if widgets::light() {
+            faint(190)
+        } else {
+            colour
+        },
+    );
+    let st = TextStyle { size: 14.0, color: faint(255), ..TextStyle::default() };
     p.text(name, RectF { x: r.x + 44.0, w: r.w - 50.0, ..r }, &st);
 }
 
 /// The app's name over "Settings", beside its logo.
 fn draw_brand(p: &mut Painter) {
     p.holmbar_logo(RectF { x: 18.0, y: 24.0, w: 30.0, h: 30.0 });
-    let title = TextStyle { size: 14.0, weight: 600, color: WHITE, ..TextStyle::default() };
+    let title = TextStyle { size: 14.0, weight: 600, color: faint(255), ..TextStyle::default() };
     p.text("Holmbar", RectF { x: 56.0, y: 22.0, w: 160.0, h: 20.0 }, &title);
     let sub = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
     p.text(tr("Settings"), RectF { x: 56.0, y: 41.0, w: 160.0, h: 16.0 }, &sub);
@@ -1225,7 +1354,7 @@ fn draw_brand(p: &mut Painter) {
 
 /// The page's title, large as Windows' Settings has it, with its one line under it.
 fn draw_head(p: &mut Painter, page: &Page, x: f32, w: f32) {
-    let title = TextStyle { size: 28.0, weight: 600, color: WHITE, ..TextStyle::default() };
+    let title = TextStyle { size: 28.0, weight: 600, color: faint(255), ..TextStyle::default() };
     p.text(tr(page.title), RectF { x, y: TITLE_Y, w, h: 38.0 }, &title);
     let sub = TextStyle { size: 13.0, color: faint(0xA8), ..TextStyle::default() };
     p.text(tr(page.subtitle), RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub);
@@ -1282,6 +1411,7 @@ fn themes_in_row(w: f32) -> usize {
 
 fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
     match r.control {
+        Control::Models => super::voice::height(),
         Control::Pets => 68. + 106. * 13usize.div_ceil(pet_columns(w)) as f32,
         Control::Themes => 66.0 + cfg.themes.len().div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP,
         Control::AiAssistants => apps::assistants_height(cfg, w),
@@ -1303,18 +1433,8 @@ fn labels(options: &[(&'static str, &'static str)]) -> Vec<&'static str> {
     options.iter().map(|(_, l)| tr(l)).collect()
 }
 
-/// With Windows' transparency off there is no acrylic: paint a deep
-/// background with soft colour glows so the frosted cards still read as glass.
-pub fn aurora(p: &mut Painter, w: f32, h: f32) {
-    p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, Rgba(0x0E, 0x0E, 0x14, 0xFF));
-    let a = p.theme.accent;
-    for (cx, cy, r, c) in [
-        (w * 0.85, h * 0.10, h * 0.70, Rgba(a.0, a.1, a.2, 0x40)),
-        (w * 0.30, h * 1.00, h * 0.80, Rgba(0x8A, 0x3F, 0xFC, 0x55)),
-        (w * 0.02, h * 0.15, h * 0.45, Rgba(0xFF, 0x3D, 0x9A, 0x38)),
-    ] {
-        p.glow(cx, cy, r, c);
-    }
+pub fn background(p: &mut Painter, w: f32, h: f32) {
+    p.round_rect(RectF { x: 0., y: 0., w, h }, 0., if widgets::light() { Rgba(244, 246, 248, 255) } else { Rgba(31, 33, 37, 255) });
 }
 
 fn draw_data(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
@@ -1430,15 +1550,40 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, ai: ai_providers::load_forms(), apps_said: None, ptr, size: (W, H), flip: None };
+        let mut v = View {
+            library: Default::default(),
+            pages,
+            page,
+            cfg: Config::default(),
+            scroll: 0.0,
+            drag: None,
+            provider: 0,
+            ai: ai_providers::load_forms(),
+            apps_said: None,
+            ptr,
+            size: (W, H),
+            flip: None,
+        };
         v.clamp_scroll();
         v
     }
 
     fn drawn(name: &str, v: &mut View) -> Vec<(RectF, Hit)> {
         let mut hits = Vec::new();
-        crate::ui::painter::shot::take(name, W as u32, H as u32, |p| v.draw(p, true, &mut hits));
+        crate::ui::painter::shot::take(name, W as u32, H as u32, |p| v.draw(p, &mut hits));
         hits
+    }
+
+    #[test]
+    fn voice_setup() {
+        for light in [false, true] {
+            widgets::LIGHT.set(light);
+            let mut v = view("Voice", Pointer::default());
+            v.library.offer = true;
+            let hits = drawn(if light { "voice-light" } else { "voice-dark" }, &mut v);
+            assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Model(_))));
+        }
+        widgets::LIGHT.set(false);
     }
 
     #[test]
@@ -1533,7 +1678,7 @@ mod tests {
         let mut narrow = view("Taskbar", at(330.0, 210.0));
         narrow.size = (MIN_W, MIN_H - 32.0);
         let mut hits = Vec::new();
-        crate::ui::painter::shot::take("settings-narrow", MIN_W as u32, (MIN_H - 32.0) as u32, |p| narrow.draw(p, true, &mut hits));
+        crate::ui::painter::shot::take("settings-narrow", MIN_W as u32, (MIN_H - 32.0) as u32, |p| narrow.draw(p, &mut hits));
     }
 
     #[test]
