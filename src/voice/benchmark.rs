@@ -22,14 +22,7 @@ use windows::{
 const RATE: usize = 16000;
 
 fn message(text: &str, cancel: bool) -> bool {
-    unsafe {
-        MessageBoxW(
-            None,
-            &HSTRING::from(text),
-            &HSTRING::from("HolmBar · Local voice test"),
-            if cancel { MB_OKCANCEL } else { MB_OK },
-        ) == IDOK
-    }
+    unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from("HolmBar · Local voice test"), if cancel { MB_OKCANCEL } else { MB_OK }) == IDOK }
 }
 
 pub fn interactive() {
@@ -80,8 +73,7 @@ fn record() -> io::Result<()> {
                     samples.extend_from_slice(&frame);
                     std::thread::sleep(Duration::from_millis(20));
                 }
-                let bytes: Vec<_> =
-                    samples[..RATE * 5].iter().flat_map(|s| ((s.clamp(-1., 1.) * 32767.0).round() as i16).to_le_bytes()).collect();
+                let bytes: Vec<_> = samples[..RATE * 5].iter().flat_map(|s| ((s.clamp(-1., 1.) * 32767.0).round() as i16).to_le_bytes()).collect();
                 fs::write(&path, bytes)?;
             }
             let raw = fs::read(&path)?;
@@ -110,8 +102,7 @@ fn evaluate(paths: &SherpaPaths, model: &str, cases: &[(&str, Vec<f32>)], out: &
     let mut engine = SherpaEngine::try_load(paths).map_err(io::Error::other)?;
     engine.ensure_asr().map_err(io::Error::other)?;
     let root = paths.dll_path().parent().unwrap().join("whisper");
-    let mut decoder =
-        if model == "original" { None } else { Some(Decoder::start(&root, model).ok_or_else(|| io::Error::other("no decoder"))?) };
+    let mut decoder = if model == "original" { None } else { Some(Decoder::start(&root, model).ok_or_else(|| io::Error::other("no decoder"))?) };
     let entries = apps::installed();
     let names: Vec<_> = entries.iter().map(|a| a.name.clone()).collect();
     let hints: Vec<_> = entries.iter().map(|a| a.hints.as_slice()).collect();
@@ -165,7 +156,11 @@ fn evaluate(paths: &SherpaPaths, model: &str, cases: &[(&str, Vec<f32>)], out: &
                         });
                         stage = if !right {
                             "incorrect"
-                        } else if check || listener.check || listener.alternate.as_ref().is_some_and(|alt| !commands::corroborates(alt, i, &names, &hints)) || commands::parse(&listener.last).as_ref() != Some(&cmd) {
+                        } else if check
+                            || listener.check
+                            || listener.alternate.as_ref().is_some_and(|alt| !commands::corroborates(alt, i, &names, &hints))
+                            || commands::parse(&listener.last).as_ref() != Some(&cmd)
+                        {
                             "confirm"
                         } else {
                             "direct"
@@ -183,11 +178,8 @@ fn evaluate(paths: &SherpaPaths, model: &str, cases: &[(&str, Vec<f32>)], out: &
         count[1] += usize::from(matches!(stage, "direct" | "question"));
         count[2] += usize::from(stage == "confirm");
         count[3] += usize::from(woke);
-        let detail = if woke {
-            super::engine::diagnostic(if intent == "chat" { "" } else { &listener.last }, intent, matched, stage)
-        } else {
-            "wake=miss".into()
-        };
+        let detail =
+            if woke { super::engine::diagnostic(if intent == "chat" { "" } else { &listener.last }, intent, matched, stage) } else { "wake=miss".into() };
         writeln!(out, "trial={} decode_ms={delay} {detail}", index + 1)?;
         out.flush()?;
     }
@@ -203,29 +195,26 @@ fn compare_local_models() {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
-    let paths =
-        SherpaPaths { sherpa_dir: std::env::current_dir().unwrap().join("app/voice").display().to_string(), ..Default::default() };
-    let expected = [
-        "open chrome",
-        "close chrome",
-        "open calculator",
-        "open notepad",
-        "close calculator",
-        "open chrome",
-        "close chrome",
-        "what is the capital of india",
-    ];
+    let paths = SherpaPaths {
+        sherpa_dir: std::env::current_dir()
+            .unwrap()
+            .join(if std::env::var_os("EVA_STUDIO").is_some() { ".tmp/studio-download-test" } else { "app/voice" })
+            .display()
+            .to_string(),
+        ..Default::default()
+    };
+    let expected =
+        ["open chrome", "close chrome", "open calculator", "open notepad", "close calculator", "open chrome", "close chrome", "what is the capital of india"];
     let bytes = fs::read(".tmp/speech.pcm").unwrap();
     let cases: Vec<_> = expected
         .into_iter()
-        .zip(
-            bytes
-                .chunks_exact(8 * RATE)
-                .map(|part| part.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.).collect()),
-        )
+        .zip(bytes.chunks_exact(8 * RATE).map(|part| part.chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.).collect()))
         .collect();
     assert_eq!(cases.len(), 8);
-    for model in ["original", whisper::SMALL, whisper::TURBO] {
+    for model in ["original", whisper::SMALL, whisper::TURBO, whisper::PARA] {
+        if model == whisper::PARA && std::env::var_os("EVA_STUDIO").is_none() {
+            continue;
+        }
         if model == whisper::TURBO && std::env::var_os("EVA_QUICK_TEST").is_some() {
             continue;
         }

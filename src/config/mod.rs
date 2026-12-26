@@ -898,6 +898,10 @@ pub struct VoiceCfg {
     /// voice files sit beside the exe (`voice\asr`, `voice\kws` and both DLLs),
     /// off otherwise. An explicit value in `config.toml` always wins.
     pub enabled: bool,
+    /// "bundled" preserves the original portable lookup, including explicit paths.
+    pub model: String,
+    pub dictation_key: Hotkey,
+    pub dictation_mode: String,
     /// Restarts the listener. A wake phrase is still required.
     pub hotkey: Hotkey,
     /// Show diagnostics and save filtered local command events. Off by default.
@@ -920,6 +924,9 @@ impl Default for VoiceCfg {
     fn default() -> Self {
         Self {
             enabled: crate::voice::sherpa::bundled_files_present(),
+            model: "bundled".into(),
+            dictation_key: Hotkey::parse("ctrl+alt+d").unwrap_or_default(),
+            dictation_mode: "hold".into(),
             hotkey: Hotkey::parse("ctrl+alt+h").unwrap_or_default(),
             debug: false,
             wake_confidence: WakeConfidence::Medium,

@@ -100,12 +100,19 @@ fn total_ram_gb() -> u64 {
 /// Configurable directories/files for `sherpa-onnx` runtime and ONNX models.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SherpaPaths {
+    pub model: String,
     pub sherpa_dir: String,
     pub kws_model_dir: String,
     pub asr_model_dir: String,
 }
 
 impl SherpaPaths {
+    pub fn from_config(v: &crate::config::VoiceCfg) -> Self {
+        if super::catalog::index(&v.model).is_some() {
+            return Self { model: v.model.clone(), sherpa_dir: super::downloads::root().to_string_lossy().into_owned(), ..Default::default() };
+        }
+        Self { model: v.model.clone(), sherpa_dir: v.sherpa_dir.clone(), kws_model_dir: v.kws_model_dir.clone(), asr_model_dir: v.asr_model_dir.clone() }
+    }
     fn root(&self) -> PathBuf {
         if !self.sherpa_dir.trim().is_empty() {
             return beside_exe().join(self.sherpa_dir.trim());

@@ -1,6 +1,9 @@
 //! Voice control: wake-word detection and spoken command parsing.
 
 pub mod apps;
+pub mod catalog;
+pub mod downloads;
+mod dictate;
 pub mod ask;
 pub mod audio;
 pub mod commands;

@@ -11,12 +11,17 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::time::Duration;
 
+pub const MEDIUM: &str = "ggml-medium-q5_0.bin";
+pub const LARGE: &str = "ggml-large-v3-q5_0.bin";
+pub const PARA: &str = "parakeet";
 pub const SMALL: &str = "ggml-small-q5_1.bin";
 pub const TURBO: &str = "ggml-large-v3-turbo-q5_0.bin";
 
 pub struct Decoder {
     child: Child,
-    input: SyncSender<Vec<f32>>,
+    input: SyncSender<(Vec<f32>, bool)>,
+    pub alive: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    modern: bool,
     output: Receiver<String>,
 }
 
@@ -29,14 +34,26 @@ impl Drop for Decoder {
 
 impl Decoder {
     pub fn start(root: &Path, model: &str) -> Option<Self> {
-        if !matches!(model, SMALL | TURBO) || !root.join(model).is_file() {
+        if !matches!(model, SMALL | TURBO | MEDIUM | LARGE | PARA) || !root.join(model).exists() {
             return None;
         }
         #[cfg(target_arch = "x86_64")]
         if !is_x86_feature_detected!("avx2") || !is_x86_feature_detected!("fma") || !is_x86_feature_detected!("f16c") {
             return None;
         }
-        let mut child = Command::new(root.join("eva-whisper.exe"))
+        let modern = root.join("silero.bin").is_file();
+        let binary = if modern && !super::downloads::WORKER.is_empty() {
+            let file = root.join("eva-local.exe");
+            if std::fs::read(&file).ok().as_deref() != Some(super::downloads::WORKER) {
+                let tmp = root.join("eva-local.new");
+                std::fs::write(&tmp, super::downloads::WORKER).ok()?;
+                std::fs::rename(tmp, &file).ok()?;
+            }
+            file
+        } else {
+            root.join("eva-whisper.exe")
+        };
+        let mut child = Command::new(binary)
             .arg(model)
             .current_dir(root)
             .creation_flags(0x08000000)
@@ -47,9 +64,9 @@ impl Decoder {
             .ok()?;
         let mut pipe = child.stdin.take()?;
         let mut reader = BufReader::new(child.stdout.take()?);
-        let (input, requests) = mpsc::sync_channel::<Vec<f32>>(1);
+        let (input, requests) = mpsc::sync_channel::<(Vec<f32>, bool)>(1);
         let (responses, output) = mpsc::channel();
-        let decoder = Self { child, input, output };
+        let decoder = Self { child, input, output, alive: None, modern };
         std::thread::Builder::new()
             .name("eva-pipe".into())
             .spawn(move || -> std::io::Result<()> {
@@ -58,9 +75,9 @@ impl Decoder {
                 if line.trim() != "ready" {
                     return Ok(());
                 }
-                for samples in requests {
+                for (samples, dictation) in requests {
                     let data: Vec<_> = samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-                    pipe.write_all(&(samples.len() as u32).to_le_bytes())?;
+                    pipe.write_all(&(samples.len() as u32 | ((dictation as u32) << 31)).to_le_bytes())?;
                     pipe.write_all(&data)?;
                     pipe.flush()?;
                     let mut reply = String::new();
@@ -75,10 +92,25 @@ impl Decoder {
     }
 
     pub fn transcribe(&mut self, pcm: Vec<f32>) -> Option<(String, f32)> {
-        self.input.try_send(pcm).ok()?;
-        let reply = self.output.recv_timeout(Duration::from_secs(25)).ok()?;
-        let (score, text) = reply.split_once('\t')?;
-        Some((commands::normalise(text), score.parse().ok()?))
+        self.decode(pcm, false).map(|(text, score)| (commands::normalise(&text), score))
+    }
+
+    pub fn decode(&mut self, pcm: Vec<f32>, dictation: bool) -> Option<(String, f32)> {
+        self.input.try_send((pcm, dictation && self.modern)).ok()?;
+        let deadline = std::time::Instant::now() + Duration::from_secs(if dictation { 60 } else { 25 });
+        loop {
+            if self.alive.as_ref().is_some_and(|v| !v.load(std::sync::atomic::Ordering::Acquire)) || std::time::Instant::now() >= deadline {
+                return None;
+            }
+            match self.output.recv_timeout(Duration::from_millis(60)) {
+                Ok(reply) => {
+                    let (score, text) = reply.split_once('\t')?;
+                    return Some((text.trim().into(), score.parse().ok()?));
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(_) => return None,
+            }
+        }
     }
 }
 
@@ -165,22 +197,7 @@ fn route(words: &str, score: f32, old: &str, legacy: &Heard) -> (Heard, bool) {
     // A likely failed app request never falls through to a chat provider.
     let question = matches!(
         words.split_whitespace().next(),
-        Some(
-            "what"
-                | "why"
-                | "where"
-                | "when"
-                | "how"
-                | "which"
-                | "who"
-                | "tell"
-                | "explain"
-                | "describe"
-                | "define"
-                | "calculate"
-                | "translate"
-                | "write"
-        )
+        Some("what" | "why" | "where" | "when" | "how" | "which" | "who" | "tell" | "explain" | "describe" | "define" | "calculate" | "translate" | "write")
     );
     if previous.is_some()
         || (matches!(legacy, Heard::Repeat) && !question)
@@ -212,4 +229,16 @@ fn conflicting_app_actions_and_chat_leaks_are_rejected() {
         route("what is the capital of india", 0.95, "what is the capital of india", &Heard::Repeat).0,
         Heard::Request("what is the capital of india".into())
     );
+}
+
+#[test]
+#[ignore = "needs downloaded Small and local synthetic speech fixture"]
+fn local_dictation_and_silence() {
+    let root = std::env::current_dir().unwrap().join(".tmp/studio-download-test/whisper");
+    let mut d = Decoder::start(&root, SMALL).unwrap();
+    let speech = std::fs::read(".tmp/speech.pcm").unwrap();
+    let samples = speech[256000..384000].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]]) as f32 / 32768.).collect();
+    let (text, score) = d.decode(samples, true).unwrap();
+    assert!(text.to_lowercase().contains("calculator") && score >= 0.38);
+    assert_eq!(d.decode(vec![0.; 32000], true), Some((String::new(), 0.)));
 }
