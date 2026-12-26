@@ -8,4 +8,4 @@ pub mod model;
 pub mod widgets;
 pub mod window;
 
-mod voice;
+pub(crate) mod voice;

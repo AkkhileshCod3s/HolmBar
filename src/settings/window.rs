@@ -201,6 +201,18 @@ pub fn offer_voice(dev: &RenderDevice) {
 }
 
 /// Something it shows has changed elsewhere.
+pub fn captured_reserved_key() -> bool {
+    if let Some(w) = state(HWND(OPEN.get() as *mut _))
+        && w.view.library.capture
+    {
+        w.view.library.capture = false;
+        w.view.library.message = Some("HolmBar already uses this shortcut. Choose another.");
+        w.redraw();
+        return true;
+    }
+    false
+}
+
 pub fn refresh() {
     if let Some(w) = state(HWND(OPEN.get() as *mut _)) {
         w.redraw();
@@ -391,6 +403,7 @@ impl Win {
             }
             WM_ACTIVATE => {
                 if (wparam.0 & 0xFFFF) as u32 == WA_INACTIVE {
+                    self.view.library.capture = false;
                     // The keyboard went elsewhere: the AI boxes let go of it.
                     ai_providers::release_all(&mut self.view.ai);
                 } else {
@@ -412,6 +425,21 @@ impl Win {
                     }
                 } else if let Some(t) = self.view.ai.get_mut(i).and_then(|f| f.field(kind)) {
                     t.on_char(c, self.hwnd);
+                }
+                self.redraw();
+            }
+            WM_KEYDOWN | windows::Win32::UI::WindowsAndMessaging::WM_SYSKEYDOWN if self.view.library.capture => {
+                if wparam.0 == VK_ESCAPE.0 as usize {
+                    self.view.library.capture = false;
+                } else if let Some(key) = crate::window::hotkeys::Hotkey::capture(wparam.0 as u16) {
+                    self.view.library.capture = false;
+                    let c = &self.view.cfg;
+                    if [c.voice.hotkey, c.search.key, c.screenshots.key].contains(&key) || (key != c.voice.dictation_key && !key.available(self.hwnd)) {
+                        self.view.library.message = Some("Shortcut in use. Choose another.");
+                    } else {
+                        self.view.library.message = None;
+                        self.write("voice", "dictation_key", &toml_string(&key.to_string()));
+                    }
                 }
                 self.redraw();
             }
@@ -499,7 +527,7 @@ impl Win {
                 self.redraw();
                 if !crate::voice::downloads::state().busy
                     && !matches!(crate::voice::status(), crate::voice::VoiceStatus::Starting)
-                    && self.view.cfg.voice.enabled == (crate::voice::status() != crate::voice::VoiceStatus::Off)
+                    && (self.view.cfg.voice.enabled || self.view.cfg.voice.dictation) == (crate::voice::status() != crate::voice::VoiceStatus::Off)
                 {
                     unsafe {
                         let _ = KillTimer(Some(self.hwnd), TIMER_LIBRARY);
@@ -648,6 +676,7 @@ impl Win {
         let Some(hit) = hit else {
             return;
         };
+        self.view.library.capture = false;
         match hit {
             Hit::Model(a) => self.model_action(a),
             Hit::Nav(i) => {
@@ -683,30 +712,28 @@ impl Win {
                     }
                 }
             }
-            Hit::Toggle("voice", "enabled", true) if !self.can_enable() => {
+            Hit::Toggle("voice", "dictation", true) if self.view.cfg.voice.dictation_key.trigger().is_none() => {
+                self.view.library.message = Some("Choose a dictation shortcut first.");
+            }
+            Hit::Toggle("voice", key @ ("enabled" | "dictation"), true) if !self.can_enable(key) => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd), TIMER_PETS);
+                }
                 self.view.page = self.view.pages.iter().position(|p| p.title == "Voice").unwrap_or(0);
                 self.view.scroll = 0.;
-                self.view.library.message = Some("Download a model, then select Use to start listening.");
+                self.view.library.pending = Some(key);
+                self.view.library.message = None;
             }
             Hit::Toggle(t, k, on) => {
                 self.start_slide(t, k, on);
-                if t == "voice" && k == "enabled" {
+                if t == "voice" && matches!(k, "enabled" | "dictation") {
+                    self.view.library.pending = None;
                     self.view.library.message = None;
                     unsafe {
                         SetTimer(Some(self.hwnd), TIMER_LIBRARY, 350, None);
                     }
                 }
                 self.write(t, k, &on.to_string());
-            }
-            Hit::Choice("voice", "dictation_key", v) => {
-                let c = &self.view.cfg;
-                let key = crate::window::hotkeys::Hotkey::parse(v).unwrap_or_default();
-                if key != Default::default() && [c.voice.hotkey, c.search.key, c.screenshots.key].contains(&key) {
-                    self.view.library.message = Some("Shortcut in use. Choose a different dictation key.");
-                } else {
-                    self.view.library.message = None;
-                    self.write("voice", "dictation_key", &toml_string(v));
-                }
             }
             Hit::Choice(t, k, v) => self.write(t, k, &toml_string(v)),
             Hit::Panel(name, on) => {
@@ -786,12 +813,17 @@ impl Win {
         }
     }
 
-    fn can_enable(&self) -> bool {
+    fn can_enable(&self, key: &str) -> bool {
         let cfg = &self.view.cfg.voice;
         if let Some(i) = crate::voice::catalog::index(&cfg.model) {
             return crate::voice::downloads::installed(i);
         }
-        !cfg.sherpa_dir.is_empty() || crate::voice::sherpa::bundled_files_present()
+        let paths = crate::voice::sherpa::SherpaPaths::from_config(cfg);
+        if key == "dictation" {
+            let root = paths.dll_path().parent().unwrap().join("whisper");
+            return root.join(crate::voice::whisper::SMALL).is_file() && root.join("eva-whisper.exe").is_file();
+        }
+        paths.validate().is_ok()
     }
 
     fn model_action(&mut self, a: super::voice::Action) {
@@ -803,9 +835,24 @@ impl Win {
             Skip => unsafe {
                 let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(Some(self.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
             },
+            RecordKey => {
+                self.view.library.capture = true;
+            }
+            Setup => {
+                let i = catalog::index(&self.view.cfg.voice.model).unwrap_or_else(|| (0..catalog::IDS.len()).find(|&i| downloads::installed(i)).unwrap_or(0));
+                if !downloads::state().busy {
+                    self.model_action(Download(i));
+                } else {
+                    self.view.library.pending = None;
+                    self.view.library.message = Some("A download is running. Choose Use when it finishes.");
+                }
+            }
             Download(i) => {
+                let enable = self.view.library.pending.take().or_else(|| self.view.library.offer.then_some("enabled"));
                 self.view.library.offer = false;
-                downloads::start(i);
+                downloads::start(i, enable);
+                self.view.scroll = 230.;
+                self.view.clamp_scroll();
                 unsafe {
                     SetTimer(Some(self.hwnd), TIMER_LIBRARY, 200, None);
                 }
@@ -815,7 +862,7 @@ impl Win {
             Remove(i) => self.view.library.confirm = Some(i),
             Delete(i) if prior == Some(i) => {
                 let v = &self.view.cfg.voice;
-                self.view.library.message = Some(if v.enabled && v.model == catalog::IDS[i] {
+                self.view.library.message = Some(if (v.enabled || v.dictation) && v.model == catalog::IDS[i] {
                     "Disable voice before deleting the active model."
                 } else {
                     downloads::delete(i).err().unwrap_or("Model deleted.")
@@ -823,11 +870,18 @@ impl Win {
             }
             Use(i) if downloads::installed(i) => {
                 self.view.library.offer = false;
-                self.write_all("voice", &[("model", &toml_string(catalog::IDS[i])), ("enabled", "true")]);
+                let key = self.view.library.pending.take().unwrap_or(if self.view.cfg.voice.dictation && !self.view.cfg.voice.enabled {
+                    "dictation"
+                } else {
+                    "enabled"
+                });
+                self.write_all("voice", &[("model", &toml_string(catalog::IDS[i])), (key, "true")]);
                 unsafe {
                     SetTimer(Some(self.hwnd), TIMER_LIBRARY, 350, None);
                 }
-                self.view.library.message = Some("Model selected. Say “Hey Eva” when listening starts.");
+                if self.view.library.message.is_none() {
+                    self.view.library.message = Some("Model selected.");
+                }
             }
             Legacy => self.write_all("voice", &[("model", "\"bundled\""), ("enabled", "true")]),
             _ => {}
@@ -926,7 +980,12 @@ impl Win {
                 }
                 self.view.cfg = c;
             }
-            Err(e) => log::debug(&format!("settings: {e}")),
+            Err(_) => {
+                if table == "voice" {
+                    self.view.library.message = Some("Can't save settings. Check the data folder permissions.");
+                }
+                log::debug("settings: failed to save preferences");
+            }
         }
     }
 }
@@ -988,7 +1047,9 @@ impl View {
 
     fn draw_page(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<(RectF, Hit)>) {
         let (x, w) = (area.x + PAD, self.content_w());
-        draw_head(p, &self.pages[self.page], x, w);
+        let page = &self.pages[self.page];
+        draw_head(p, page, x, w, page.title == "Voice" && self.library.has_banner());
+        let voice = page.title == "Voice";
         let view = RectF { x: area.x, y: TOP, w: area.w, h: area.h - TOP };
         if self.scroll > 0.0 {
             // A fine line where the cards slide under the title.
@@ -1024,6 +1085,9 @@ impl View {
         }
         p.pop_clip();
         hits.retain(|(r, h)| matches!(h, Hit::Nav(_)) || shows(*r));
+        if voice {
+            self.library.banner(p, x, w, |r, a| hits.push((r, Hit::Model(a))));
+        }
     }
 
     /// The island as it will look: closed and open, in the current theme.
@@ -1035,7 +1099,19 @@ impl View {
         let cw = isl.collapsed_w.min(r.w / 2.0 - 40.0);
         let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y: r.y + r.h / 2.0 - isl.collapsed_h / 2.0, w: cw, h: isl.collapsed_h };
         p.round_rect(closed, isl.radius_collapsed.min(closed.h / 2.0), fill);
-        p.circle(closed.x + closed.w - 18.0, closed.y + closed.h / 2.0, 3.5, theme.accent);
+        if isl.eyes {
+            p.round_rect(closed, isl.radius_collapsed.min(closed.h / 2.), Rgba(0, 0, 0, 255));
+            let mut eyes = crate::eyes::Eyes::default();
+            eyes.update(150, 0., 0.);
+            eyes.draw(p, closed, crate::eyes::color(&isl.eye_color));
+            p.text(
+                "10:08",
+                crate::eyes::clock(closed, isl.time_position == "left"),
+                &TextStyle { size: 12., weight: 600, color: WHITE, align: Align::Center, ..Default::default() },
+            );
+        } else {
+            p.circle(closed.x + closed.w - 18.0, closed.y + closed.h / 2.0, 3.5, theme.accent);
+        }
         let k = (r.h - 24.0) / isl.expanded_h;
         let open = RectF { w: isl.expanded_w * k, h: isl.expanded_h * k, x: r.x + r.w * 0.72 - isl.expanded_w * k / 2.0, y: r.y + 12.0 };
         p.round_rect(open, isl.radius_expanded * k, fill);
@@ -1052,6 +1128,8 @@ impl View {
                 let words = p.text_width(tr("On"), &st).max(p.text_width(tr("Off"), &st)).ceil();
                 widgets::SWITCH_W + widgets::SWITCH_WORDS_GAP + words
             }
+            Control::Choice { key: "eye_color", .. } => 231.,
+            Control::Choice { key: "dictation_key", .. } => 200.,
             Control::Choice { options, .. } => widgets::segments_width(p, &labels(options)),
             Control::Slider { .. } => SLIDER_W + VALUE_W,
             _ => 0.0,
@@ -1089,6 +1167,25 @@ impl View {
                 widgets::switch_at(p, right, cy, self.slid("panels", name, on), look);
                 widgets::switch_words(p, right, cy, tr(if on { "On" } else { "Off" }));
                 hits.push((r, Hit::Panel(name, !on)));
+            }
+            Control::Choice { key: "eye_color", options, .. } => {
+                for (i, &(value, _)) in options.iter().enumerate() {
+                    let cx = right - 15. - (6 - i) as f32 * 33.;
+                    let b = RectF { x: cx - 14., y: cy - 14., w: 28., h: 28. };
+                    p.circle(cx, cy, 11., Rgba(12, 12, 12, 255));
+                    p.circle(cx, cy, 8., crate::eyes::color(value));
+                    if self.cfg.island.eye_color == value {
+                        p.round_rect_stroke(b, 14., 2., widgets::accent());
+                    }
+                    hits.push((b, Hit::Choice("island", "eye_color", value)));
+                }
+            }
+            Control::Choice { key: "dictation_key", .. } => {
+                let b = RectF { x: right - 200., y: cy - 16., w: 200., h: 32. };
+                p.round_rect(b, 6., faint(20));
+                let name = if self.library.capture { "Press keys…".to_string() } else { self.cfg.voice.dictation_key.to_string() };
+                p.text(&name, b, &TextStyle { size: 13., align: crate::ui::painter::Align::Center, color: faint(255), ..Default::default() });
+                hits.push((b, Hit::Model(super::voice::Action::RecordKey)));
             }
             Control::Choice { table, key, options, get } => {
                 let names = labels(options);
@@ -1353,10 +1450,13 @@ fn draw_brand(p: &mut Painter) {
 }
 
 /// The page's title, large as Windows' Settings has it, with its one line under it.
-fn draw_head(p: &mut Painter, page: &Page, x: f32, w: f32) {
+fn draw_head(p: &mut Painter, page: &Page, x: f32, w: f32, banner: bool) {
     let title = TextStyle { size: 28.0, weight: 600, color: faint(255), ..TextStyle::default() };
     p.text(tr(page.title), RectF { x, y: TITLE_Y, w, h: 38.0 }, &title);
     let sub = TextStyle { size: 13.0, color: faint(0xA8), ..TextStyle::default() };
+    if banner {
+        return;
+    }
     p.text(tr(page.subtitle), RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub);
 }
 
@@ -1574,6 +1674,19 @@ mod tests {
         hits
     }
 
+    #[test]
+    fn eyes_voice_setup_and_upgrade() {
+        let mut page = view("Appearance", Pointer::default());
+        page.cfg.island.eyes = true;
+        let hits = drawn("appearance-eyes", &mut page);
+        assert_eq!(hits.iter().filter(|(_, h)| matches!(h, Hit::Choice("island", "eye_color", _))).count(), 7);
+        let mut v = view("Voice", Pointer::default());
+        for key in ["dictation", "enabled"] {
+            v.library.pending = Some(key);
+            let hits = drawn("missing-voice", &mut v);
+            assert!(hits.iter().any(|(r, h)| r.y < TOP && matches!(h, Hit::Model(super::super::voice::Action::Setup))));
+        }
+    }
     #[test]
     fn voice_setup() {
         for light in [false, true] {

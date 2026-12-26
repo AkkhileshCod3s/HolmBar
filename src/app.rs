@@ -147,6 +147,7 @@ pub struct App {
     monitor_count: usize,
     size: SizeClass,
     presence: Presence,
+    eyes: crate::eyes::Eyes,
     pets: crate::pets::Stage,
     dwell: HoverDwell,
     /// Where the window currently is (physical px).
@@ -154,6 +155,7 @@ pub struct App {
     /// Where the island is heading (physical px).
     target_rect: RectI,
     /// Dynamically measured body size (DIPs) for the active `SizeClass::Popup`.
+    popup_clock: bool,
     popup_size_dip: Option<(f32, f32)>,
     /// Current vertical scroll offset (DIPs) for an overflowing popup.
     popup_scroll: f32,
@@ -502,10 +504,12 @@ impl App {
             monitor_count: monitors::enumerate().len(),
             size: SizeClass::Collapsed,
             presence: Presence::Normal,
+            eyes: Default::default(),
             pets: Default::default(),
             dwell: HoverDwell::default(),
             window_rect: RectI::default(),
             target_rect: RectI::default(),
+            popup_clock: false,
             popup_size_dip: None,
             popup_scroll: 0.0,
             popup_max_scroll: 0.0,
@@ -645,11 +649,11 @@ impl App {
         log::debug(&format!("voice: config enabled={}", v.enabled));
         let paths = crate::voice::sherpa::SherpaPaths::from_config(v);
         let want = (v.debug, v.wake_confidence == crate::config::WakeConfidence::Low);
-        if v.enabled && self.voice.as_ref().is_none_or(|w| !w.is_alive() || w.tuning() != (want.0, want.1, &paths)) {
+        if (v.enabled || v.dictation) && self.voice.as_ref().is_none_or(|w| !w.is_alive() || w.tuning() != (want.0, want.1, &paths, v.enabled, v.dictation)) {
             self.voice = None;
-            self.voice = Some(crate::voice::engine::VoiceWatch::start(self.tx.clone(), v.debug, want.1, paths));
+            self.voice = Some(crate::voice::engine::VoiceWatch::start(self.tx.clone(), v.debug, want.1, paths, v.enabled, v.dictation));
             crate::settings::window::refresh();
-        } else if !v.enabled && self.voice.is_some() {
+        } else if !v.enabled && !v.dictation && self.voice.is_some() {
             self.voice = None;
             crate::settings::window::refresh();
         }
@@ -672,12 +676,13 @@ impl App {
             match job {
                 Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
-                Job::Dictate if self.cfg.current.voice.enabled => self.cfg.current.voice.dictation_key,
+                Job::Dictate if self.cfg.current.voice.dictation => self.cfg.current.voice.dictation_key,
                 Job::Voice if self.cfg.current.voice.enabled => self.cfg.current.voice.hotkey,
                 _ => Default::default(),
             }
         });
         let refused = self.hotkeys.sync(hwnd, keys);
+        crate::settings::voice::conflict(self.cfg.current.voice.dictation && refused.contains(&self.cfg.current.voice.dictation_key));
         for key in self.refused.note(&refused) {
             self.push_popup(PopupKind::Error(trf("{} is taken by another app. Pick other keys in Settings, Tabs.", &[&key])));
         }
@@ -891,7 +896,13 @@ impl App {
                 let max_body_h = (area.height() as f32 / scale * 0.65).max(180.0);
                 let (bw, bh, content_h) = popup::measure_layout(&self.dev.dwrite, &self.text, k, max_body_w, max_body_h);
                 next_max_scroll = (content_h - bh).max(0.0);
-                (bw + 2.0 * sh, bh)
+                let extra = if self.cfg.current.island.eyes && matches!(k, PopupKind::Voice { .. }) && bw + crate::eyes::TIME <= screen_max_w {
+                    crate::eyes::TIME
+                } else {
+                    0.
+                };
+                self.popup_clock = extra > 0.;
+                (bw + 2.0 * sh + extra, bh)
             })
         } else {
             None
@@ -1038,8 +1049,14 @@ impl App {
         let offset = Vector2 { x: (target.left - frame.left) as f32, y: (target.top - frame.top) as f32 };
         self.visual.set_shape(tsize, offset, radius, hang, shoulder, animate && !moved)?;
         self.visual.set_seen(seen, animate && !moved)?;
-        if size != SizeClass::Idle || self.target_rect != target { self.visual.remove_pets(); }
+        if size != SizeClass::Idle || self.target_rect != target {
+            self.visual.remove_pets();
+        }
+        let retheme = self.cfg.current.island.eyes && size != self.size;
         self.size = size;
+        if retheme {
+            self.set_island_theme();
+        }
         self.target_rect = target;
         self.area = area;
         self.keep_room();
@@ -1152,14 +1169,30 @@ impl App {
                 SizeClass::Idle => {
                     let dot = panels.iter().find_map(|p| p.strip_indicator());
                     let cfg = &self.cfg.current.island;
-                    let clock = if cfg.pets && cfg.pet_location != "taskbar" && !self.pets.fullscreen {
-                        crate::pets::clock_area(full)
-                    } else { full };
-                    draw_idle(p, clock, &theme, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
+                    let clock = if cfg.pets && cfg.pet_location != "taskbar" && !self.pets.fullscreen { crate::pets::clock_area(full) } else { full };
+                    let eyes = cfg.eyes && !self.pets.fullscreen;
+                    let clock = if eyes { crate::eyes::clock(clock, cfg.time_position == "left") } else { clock };
+                    let mut ink = theme.clone();
+                    if eyes {
+                        ink.text = crate::eyes::color("white");
+                        ink.subtext = crate::config::Rgba(195, 195, 195, 255);
+                    }
+                    draw_idle(p, clock, &ink, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
-                        popup::draw_scrolled(p, full, k, self.popup_scroll);
+                        let area = if self.popup_clock && matches!(k, PopupKind::Voice { .. }) {
+                            let (body, time) = crate::eyes::popup(full, self.cfg.current.island.time_position == "left");
+                            p.text(
+                                &clock::clock_text().0,
+                                time,
+                                &TextStyle { size: 12., weight: 600, color: theme.text, align: crate::ui::painter::Align::Center, ..Default::default() },
+                            );
+                            body
+                        } else {
+                            full
+                        };
+                        popup::draw_scrolled(p, area, k, self.popup_scroll);
                     }
                 }
                 SizeClass::Collapsed | SizeClass::Music if live.is_some() => {
@@ -1328,7 +1361,10 @@ impl App {
     fn shows_clock(&self) -> bool {
         let live = self.panels.iter().any(|p| p.live().is_some());
         self.size == SizeClass::Idle
-            || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && live_middle(self.size, self.cfg.current.music.clock) == LiveMiddle::Clock)
+            || (self.size == SizeClass::Popup && self.popup_clock && self.popups.has_voice())
+            || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music)
+                && live
+                && live_middle(self.size, self.cfg.current.music.clock) == LiveMiddle::Clock)
     }
 
     /// Use the panel rate again as soon as the tab marker settles.
@@ -1565,7 +1601,8 @@ impl App {
         let (x, y) = self.dip_from_lparam(lparam);
         let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
         let PopupKind::Voice { choices: Some(c), .. } = self.popups.current(Self::now_ms())? else { return None };
-        popup::choice_hit(RectF { x: sh, y: 0.0, w: w - 2.0 * sh, h }, x, y).map(|i| (c.id, i))
+        let r = RectF { x: sh, y: 0., w: w - 2. * sh, h };
+        popup::choice_hit(if self.popup_clock { crate::eyes::popup(r, self.cfg.current.island.time_position == "left").0 } else { r }, x, y).map(|i| (c.id, i))
     }
 
     fn dip_from_lparam(&self, lparam: LPARAM) -> (f32, f32) {
@@ -1783,6 +1820,7 @@ impl App {
             return;
         }
         self.apply_config();
+        crate::settings::window::reread();
         self.apply_autostart();
         self.look_at_wallpaper(false);
     }
@@ -1829,6 +1867,9 @@ impl App {
             Some(c) => crate::config::Theme { tint: crate::render::music_tint(theme.tint, c), ..theme },
             None => theme,
         };
+        if self.cfg.current.island.eyes && self.size == SizeClass::Idle {
+            return solid_of(crate::config::Theme { tint: crate::config::Rgba(0, 0, 0, 255), ..theme });
+        }
         if self.solid_now { solid_of(theme) } else { theme }
     }
 
@@ -1841,7 +1882,7 @@ impl App {
     /// Tints the island with the playing music's colour, or stops.
     fn follow_music_colour(&mut self, live: Option<crate::config::Rgba>) {
         let want = music_colour(live, self.cfg.current.music.tint, self.size);
-        let solid = solid_closed(self.cfg.current.island.solid, self.size);
+        let solid = solid_closed(self.cfg.current.island.solid, self.size) || (self.cfg.current.island.eyes && self.size == SizeClass::Idle);
         if want != self.tinted || solid != self.solid_now {
             self.tinted = want;
             self.solid_now = solid;
@@ -1897,6 +1938,10 @@ impl App {
     fn apply_visibility(&mut self) {
         let show = !self.paused && self.presence != Presence::Hidden;
         self.update_volume_keys();
+        if !self.cfg.current.island.pets {
+            self.pets.clear();
+        }
+        self.visual.remove_pets();
         self.pet_timer();
         let _ = self.visual.set_visible(show);
         unsafe {
@@ -1911,8 +1956,8 @@ impl App {
 
     fn pet_timer(&mut self) {
         unsafe {
-            if self.cfg.current.island.pets && !self.paused && !self.pets.fullscreen {
-                SetTimer(Some(self.hwnd()), TIMER_PETS, 66, None);
+            if (self.cfg.current.island.pets || self.cfg.current.island.eyes) && !self.paused && !self.pets.fullscreen {
+                SetTimer(Some(self.hwnd()), TIMER_PETS, if self.cfg.current.island.eyes { 33 } else { 66 }, None);
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_PETS);
                 self.pets.clear();
@@ -1922,29 +1967,21 @@ impl App {
     }
 
     fn animate_pets(&mut self) {
-        if self.paused || self.pets.fullscreen || !self.cfg.current.island.pets {
+        if self.paused || self.pets.fullscreen || !(self.cfg.current.island.pets || self.cfg.current.island.eyes) {
             return;
         }
         let cfg = &self.cfg.current;
         let idle = self.size == SizeClass::Idle;
         let voice = self.popups.has_voice()
-            || (cfg.voice.enabled
-                && matches!(
-                    crate::voice::status(),
-                    crate::voice::VoiceStatus::Listening | crate::voice::VoiceStatus::Processing
-                ));
-        if self.pets.tick(
-            &self.dev,
-            &self.text,
-            cfg.active_theme(),
-            &cfg.island,
-            self.monitor.rect,
-            self.target_rect,
-            self.monitor.scale,
-            idle,
-            voice,
-        ) && idle
-        {
+            || (cfg.voice.enabled && matches!(crate::voice::status(), crate::voice::VoiceStatus::Listening | crate::voice::VoiceStatus::Processing));
+        let pets = cfg.island.pets
+            && self.pets.tick(&self.dev, &self.text, cfg.active_theme(), &cfg.island, self.monitor.rect, self.target_rect, self.monitor.scale, idle, voice);
+        let eyes = cfg.island.eyes && !voice;
+        if !cfg.island.pets && !(idle && eyes) {
+            self.visual.remove_pets();
+            return;
+        }
+        if idle && (eyes || pets) {
             let rect = self.target_rect;
             let scale = self.monitor.scale;
             let sh = crate::layout::shoulder_dip(&cfg.island, self.size);
@@ -1954,9 +1991,28 @@ impl App {
                 w: rect.width() as f32 / scale - 2. * sh,
                 h: rect.height() as f32 / scale,
             };
+            if eyes {
+                let mut pt = POINT::default();
+                unsafe {
+                    let _ = GetCursorPos(&mut pt);
+                }
+                let changed = self.eyes.update(
+                    Self::now_ms(),
+                    (pt.x - rect.left - rect.width() / 2) as f32 / scale,
+                    (pt.y - rect.top - rect.height() / 2) as f32 / scale,
+                );
+                if !changed && !pets && self.visual.has_pet_surface() {
+                    return;
+                }
+            }
             if let Ok(surface) = self.visual.pet_surface(&self.dev, rect.width(), rect.height()) {
                 let _ = draw_on(surface, &self.dev.dwrite, &self.text, cfg.active_theme(), scale, |p| {
-                    self.pets.draw(p, body, &cfg.island);
+                    if pets {
+                        self.pets.draw(p, body, &cfg.island);
+                    }
+                    if eyes {
+                        self.eyes.draw(p, body, crate::eyes::color(&cfg.island.eye_color));
+                    }
                 });
             }
         } else {
@@ -1998,7 +2054,7 @@ impl App {
     /// Foreground hooks run only when something depends on them.
     fn update_foreground_watch(&self) {
         let i = &self.cfg.current.island;
-        if i.pets || i.hide_in_fullscreen || i.fullscreen_clock || i.dodge != Dodge::Off || taskbar::enabled() {
+        if i.eyes || i.pets || i.hide_in_fullscreen || i.fullscreen_clock || i.dodge != Dodge::Off || taskbar::enabled() {
             foreground::start(self.hwnd());
         } else {
             foreground::stop();
@@ -2016,7 +2072,7 @@ impl App {
     fn on_foreground(&mut self) {
         let was_full = self.pets.fullscreen;
         let new = self.compute_presence();
-        if self.cfg.current.island.pets && was_full != self.pets.fullscreen {
+        if (self.cfg.current.island.pets || self.cfg.current.island.eyes) && was_full != self.pets.fullscreen {
             self.pet_timer();
             if self.size == SizeClass::Idle {
                 self.redraw();
@@ -2491,12 +2547,16 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_HOTKEY => {
+                if crate::settings::window::captured_reserved_key() {
+                    return Some(LRESULT(0));
+                }
                 match Job::from_id(wparam.0) {
                     Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
                     Some(Job::Screenshot) => self.take_shot(false),
                     Some(Job::Dictate) => {
                         let cfg = &self.cfg.current.voice;
-                        if let Some(v) = &self.voice
+                        if cfg.dictation
+                            && let Some(v) = &self.voice
                             && let Some(vk) = cfg.dictation_key.trigger()
                         {
                             v.dictate(vk, cfg.dictation_mode == "hold");
@@ -2514,6 +2574,8 @@ impl App {
                                     vcfg.debug,
                                     vcfg.wake_confidence == crate::config::WakeConfidence::Low,
                                     paths,
+                                    true,
+                                    vcfg.dictation,
                                 );
                                 let _ = fresh.command();
                                 self.voice = Some(fresh);

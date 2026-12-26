@@ -220,6 +220,27 @@ pub fn pages() -> Vec<Page> {
             subtitle: k!("Theme, shape and size of the island"),
             colour: Rgba(0xC9, 0x4F, 0xE0, 0xFF),
             rows: vec![
+                row("Notch eyes", "Follow the pointer while the notch is idle.", toggle("island", "eyes", |c| c.island.eyes)),
+                row(
+                    "Eye color",
+                    "",
+                    Control::Choice {
+                        table: "island",
+                        key: "eye_color",
+                        options: &crate::eyes::COLORS,
+                        get: |c| crate::eyes::COLORS.iter().find(|(k, _)| *k == c.island.eye_color).map_or("white", |v| v.0),
+                    },
+                ),
+                row(
+                    "Time position",
+                    "When eyes are visible",
+                    Control::Choice {
+                        table: "island",
+                        key: "time_position",
+                        options: &[("left", "Left"), ("right", "Right")],
+                        get: |c| if c.island.time_position == "left" { "left" } else { "right" },
+                    },
+                ),
                 row(k!("Theme"), k!("Colours of the island"), Control::Themes),
                 row(
                     k!("Windows accent colour"),
@@ -477,7 +498,7 @@ pub fn pages() -> Vec<Page> {
             colour: Rgba(47, 130, 174, 255),
             rows: vec![
                 row("Hey Eva", "Only question text goes to your configured chat provider.", toggle("voice", "enabled", |c| c.voice.enabled)),
-                row("Speech models", "", Control::Models),
+                row("Dictation", "Type into the focused app without saying Hey Eva.", toggle("voice", "dictation", |c| c.voice.dictation)),
                 row(
                     "Dictation shortcut",
                     "",
@@ -498,6 +519,7 @@ pub fn pages() -> Vec<Page> {
                         get: |c| if c.voice.dictation_mode == "toggle" { "toggle" } else { "hold" },
                     },
                 ),
+                row("Speech models", "", Control::Models),
                 row(
                     "Restart listening",
                     "",
@@ -778,8 +800,8 @@ mod tests {
     #[test]
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..9, 9..12, 12..13]);
-        // The theme cards stand alone; sizes and corners each have their own card.
-        assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..10, 10..13]);
+        // Eyes, theme, sizes and corners keep their own groups.
+        assert_eq!(cards_of("Appearance"), [0..3, 3..4, 4..8, 8..13, 13..16]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2]);

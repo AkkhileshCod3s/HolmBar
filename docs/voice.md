@@ -3,10 +3,10 @@
 ## Optional setup
 
 Choose **Settings → Voice** or skip the first-run offer with **Not now**.
-Download one model, then select **Use** to enable it. Pause leaves a partial
+Turn on Hey Eva or Dictation. If voice files are missing, choose **Download voice models** at the top of the page. The requested feature starts when verification finishes. The first-run model download enables Hey Eva. Use **Use** to switch between installed models. Pause leaves a partial
 file for resume. After restart choose Download again to continue. Cancel
 discards the current partial. Completed shared files stay available.
-The managed library and license notices are in data/eva-v1. Disable voice
+The managed library and license notices are in data/eva-v1. Disable Hey Eva and Dictation
 before deleting the current model. Deleting a model never deletes an old
 portable bundle. Uninstall can keep or remove the entire data directory.
 
@@ -17,8 +17,10 @@ Eva commands use English recognition including Hinglish aliases. Dictation
 uses automatic language detection on managed Whisper models. The managed
 worker checks for speech with Silero before transcription.
 
-With voice enabled, focus a text field, then hold Ctrl+Alt+D while speaking.
-In toggle mode press again to finish. Settings offers alternative shortcuts.
+Enable **Dictation** separately. Hey Eva can stay off. In that mode the
+microphone opens only for a dictation. Click the shortcut field, press a
+combination such as Ctrl+Alt+D, or press Escape to cancel. Focus a text field,
+then hold the shortcut while speaking. In toggle mode press again to finish.
 A phrase ends after 17 seconds. Changing the active window cancels insertion.
 Avoid sensitive fields. Browser tabs and fields can share a native window.
 Speech and dictation are local. Questions use the configured chat service.
@@ -34,7 +36,7 @@ Speech and dictation are local. Questions use the configured chat service.
    without the wake word and check that nothing happens.
 3. Say “Hey Eva, what is the capital of India?” and check the notch with
    your existing provider. Try an ambiguous app name and cancel.
-4. In a blank document dictate “The meeting starts at eleven” in both modes.
+4. Turn on Dictation. In a blank document dictate “The meeting starts at eleven” in both modes.
    Try Hindi with a Whisper model. Switch apps halfway through and check
    that neither receives the text. Disable voice and check Windows mic use.
 5. Switch to another model, then remove the unused one. Restart HolmBar

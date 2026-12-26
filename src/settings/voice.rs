@@ -8,6 +8,8 @@ use crate::{
 };
 #[derive(Clone, Copy, Debug)]
 pub enum Action {
+    Setup,
+    RecordKey,
     Download(usize),
     Use(usize),
     Remove(usize),
@@ -20,6 +22,8 @@ pub enum Action {
 }
 #[derive(Default)]
 pub struct Library {
+    pub pending: Option<&'static str>,
+    pub capture: bool,
     pub confirm: Option<usize>,
     pub message: Option<&'static str>,
     pub offer: bool,
@@ -64,7 +68,7 @@ impl Library {
         let transfer = dl::state();
         let ask = self.confirm;
         let line = if self.offer {
-            "Voice is optional. Download a model, then choose Use."
+            "Voice is optional. Download a model to enable Hey Eva."
         } else {
             "Includes local wake detection and Silero VAD. RAM estimates are for the PC."
         };
@@ -79,7 +83,7 @@ impl Library {
         for i in 0..5 {
             let y = 66. + i as f32 * 63.;
             let ready = dl::installed(i);
-            let active = cfg.voice.enabled && cfg.voice.model == IDS[i];
+            let active = (cfg.voice.enabled || cfg.voice.dictation) && cfg.voice.model == IDS[i];
             let selected = transfer.id == Some(i);
             let deleting = ask == Some(i);
             widgets::hairline(p, l, r.y + y - 4., r.w - 36.);
@@ -152,5 +156,50 @@ impl Library {
         }
         label(p, row(399., r.w - 36.), &status, false);
         label(p, row(425., r.w - 36.), "Whisper & Silero · MIT     Parakeet V3 · NVIDIA CC BY 4.0     sherpa-onnx · Apache 2.0", false);
+    }
+}
+
+thread_local! {static CONFLICT:std::cell::Cell<bool>=const{std::cell::Cell::new(false)};}
+pub fn conflict(taken: bool) {
+    if CONFLICT.replace(taken) != taken {
+        super::window::refresh();
+    }
+}
+impl Library {
+    pub fn has_banner(&self) -> bool {
+        self.capture
+            || self.pending.is_some()
+            || self.message.is_some()
+            || CONFLICT.get()
+            || matches!(crate::voice::status(), crate::voice::VoiceStatus::Trouble(_))
+    }
+    pub fn banner(&self, p: &mut Painter, x: f32, w: f32, mut hit: impl FnMut(RectF, Action)) {
+        let message = if self.capture {
+            "Press a shortcut with Ctrl or Alt. Esc cancels.".into()
+        } else if let Some(key) = self.pending {
+            if key == "dictation" { "Dictation needs a speech model." } else { "Hey Eva needs local voice files." }.into()
+        } else if CONFLICT.get() {
+            "Dictation shortcut in use. Choose another.".into()
+        } else if let crate::voice::VoiceStatus::Trouble(t) = crate::voice::status() {
+            t
+        } else if let Some(s) = self.message {
+            s.to_owned()
+        } else {
+            return;
+        };
+        let b = RectF { x, y: 61., w, h: 36. };
+        p.round_rect(b, 6., faint(17));
+        let setup = self.pending.is_some();
+        label(p, RectF { x: x + 10., w: w - if setup { 192. } else { 18. }, ..b }, &message, false);
+        if setup {
+            let button = RectF { x: x + w - 174., y: b.y + 3., w: 170., h: 30. };
+            p.round_rect(button, 5., widgets::accent());
+            p.text(
+                "Download voice models",
+                button,
+                &TextStyle { size: 12., weight: 600, color: widgets::on_accent(), align: Align::Center, ..Default::default() },
+            );
+            hit(button, Action::Setup);
+        }
     }
 }
