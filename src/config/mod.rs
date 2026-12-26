@@ -171,6 +171,9 @@ pub struct IslandCfg {
     pub reserve: bool,
     /// Size of the closed idle clock, in percent (`100..=150`) (#62).
     pub clock_size: f32,
+    pub eyes: bool,
+    pub eye_color: String,
+    pub time_position: String,
     pub pets: bool,
     pub pet_kind: String,
     pub pet_color: String,
@@ -216,6 +219,9 @@ impl Default for IslandCfg {
             music_title: false,
             reserve: false,
             clock_size: CLOCK_SIZE_MIN,
+            eyes: false,
+            eye_color: "white".into(),
+            time_position: "right".into(),
             pets: false,
             pet_kind: "Cat".into(),
             pet_color: "natural".into(),
@@ -900,6 +906,7 @@ pub struct VoiceCfg {
     pub enabled: bool,
     /// "bundled" preserves the original portable lookup, including explicit paths.
     pub model: String,
+    pub dictation: bool,
     pub dictation_key: Hotkey,
     pub dictation_mode: String,
     /// Restarts the listener. A wake phrase is still required.
@@ -925,6 +932,7 @@ impl Default for VoiceCfg {
         Self {
             enabled: crate::voice::sherpa::bundled_files_present(),
             model: "bundled".into(),
+            dictation: false,
             dictation_key: Hotkey::parse("ctrl+alt+d").unwrap_or_default(),
             dictation_mode: "hold".into(),
             hotkey: Hotkey::parse("ctrl+alt+h").unwrap_or_default(),

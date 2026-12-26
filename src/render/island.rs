@@ -586,6 +586,9 @@ impl IslandVisual {
 
     /// The pet layer is allocated only on an idle clock that actually has
     /// pets. Its tiny surface can change without redrawing the clock or tabs.
+    pub fn has_pet_surface(&self) -> bool {
+        self.pets.is_some()
+    }
     pub fn pet_surface(&mut self, dev: &RenderDevice, w: i32, h: i32) -> Result<&CompositionDrawingSurface> {
         if self.pets.as_ref().is_none_or(|(_, _, pw, ph)| (*pw, *ph) != (w, h)) {
             self.remove_pets();

@@ -104,6 +104,10 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
             let extra = if cfg.pets && cfg.pet_location != "taskbar" { 48.0 } else { 0.0 };
             let scale = cfg.clock_scale();
             let shoulders = 2.0 * shoulder_dip(cfg, size);
+            if cfg.eyes {
+                let lanes = if extra > 0. { 100. } else { 0. };
+                return (54. + 166. * scale.max(1.) + lanes + shoulders, (IDLE_HEIGHT * scale.max(1.)).min(cfg.expanded_h));
+            }
             if scale <= 1.0 {
                 ((IDLE_WIDTH + shoulders).min(cfg.collapsed_w) + extra, IDLE_HEIGHT.min(cfg.collapsed_h))
             } else {
