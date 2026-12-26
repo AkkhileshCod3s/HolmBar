@@ -103,3 +103,60 @@ fn hold_and_toggle_stop_at_the_right_time() {
     r.pcm.resize(16000 * 17, 0.);
     assert!(r.finished_with_key(true));
 }
+
+#[test]
+#[ignore = "opens a temporary native edit and inserts a fixed sample only into that window"]
+fn disposable_dictation_edit() {
+    use windows::core::w;
+    unsafe {
+        let parent = CreateWindowExW(
+            WS_EX_TOOLWINDOW,
+            w!("STATIC"),
+            w!("HolmBar dictation test"),
+            WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+            100,
+            100,
+            360,
+            110,
+            None,
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+        let edit = CreateWindowExW(Default::default(), w!("EDIT"), w!(""), WS_CHILD | WS_BORDER | WS_VISIBLE, 10, 10, 310, 38, Some(parent), None, None, None)
+            .unwrap();
+        let _ = SetForegroundWindow(parent);
+        let _ = SetFocus(Some(edit));
+        let mut pump = MSG::default();
+        for _ in 0..20 {
+            while PeekMessageW(&mut pump, None, 0, 0, PM_REMOVE).as_bool() {
+                let _ = TranslateMessage(&pump);
+                DispatchMessageW(&pump);
+            }
+            if GetForegroundWindow() == parent {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(15));
+        }
+        let active = GetForegroundWindow() == parent;
+        let focused = GetFocus() == edit;
+        let typed = Recording::new(0, false)
+            .is_some_and(|r| r.target.focus == edit.0 as isize && r.target.foreground == parent.0 as isize && r.insert("Hello हिन्दी", &AtomicBool::new(true)));
+        let mut msg = MSG::default();
+        for _ in 0..20 {
+            while PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE).as_bool() {
+                let _ = TranslateMessage(&msg);
+                DispatchMessageW(&msg);
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let mut result = [0u16; 64];
+        let len = GetWindowTextW(edit, &mut result);
+        DestroyWindow(parent).unwrap();
+        assert!(active, "Windows did not foreground the test app");
+        assert!(focused, "Test edit did not get focus");
+        assert!(typed, "Temporary field did not receive focus or Windows blocked input");
+        assert!(String::from_utf16_lossy(&result[..len as usize]) == "Hello हिन्दी");
+    }
+}

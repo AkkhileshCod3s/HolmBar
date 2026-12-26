@@ -111,10 +111,10 @@ int main(int argc, char **argv) {
         float confidence = 0;
         int tokens = 0;
         p.language=dictation ? "auto" : "en";
-        p.initial_prompt=dictation ? nullptr : "English and Hinglish. Windows desktop, applications, khol do, band karo.";
+        p.initial_prompt=dictation ? "English and Hinglish. Aap kaise hain? Kya aap meri madad kar sakte hain? Thank you." : "English and Hinglish. Windows desktop, applications, khol do, band karo.";
         p.single_segment=!dictation;
         // Short commands need far fewer encoder frames than a 30 second dictation.
-        p.audio_ctx=dictation ? 0 : std::clamp<int>((count/320+191)/32*32,384,1500);
+        p.audio_ctx=std::clamp<int>((count/320+191)/32*32,dictation ? 448 : 384,1500);
         bool speech=false;
         if(whisper_vad_detect_speech(vad,samples.data(),count)){
             int voiced=0;

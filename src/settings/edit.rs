@@ -115,7 +115,11 @@ pub fn save_key(table: &str, key: &str, value: &str) -> Result<crate::config::Co
 
 /// Sets several keys of one table at once.
 pub fn save_keys(table: &str, keys: &[(&str, &str)]) -> Result<crate::config::Config, String> {
-    let path = crate::config::config_path();
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = LOCK.lock().unwrap();
+    save_at(&crate::config::config_path(), table, keys)
+}
+fn save_at(path: &std::path::Path, table: &str, keys: &[(&str, &str)]) -> Result<crate::config::Config, String> {
     let old = match std::fs::read_to_string(&path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
@@ -156,6 +160,30 @@ pub fn toml_array(items: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fresh_and_upgraded_eye_and_dictation_preferences() {
+        let dir = std::env::temp_dir().join(format!("eyes-prefs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("prefs.toml");
+        for legacy in [false, true] {
+            if legacy {
+                std::fs::write(&p, "[island]\npets=true\n[voice]\nenabled=false\ndictation_key='alt+f9'").unwrap();
+            }
+            let cfg = save_at(&p, "island", &[("eyes", "true"), ("eye_color", "'purple'"), ("time_position", "'left'")]).unwrap();
+            assert_eq!(cfg.island.pets, legacy);
+            assert!(!cfg.voice.dictation);
+            let cfg = save_at(&p, "voice", &[("dictation", "true"), ("model", "'small'")]).unwrap();
+            assert!(cfg.voice.dictation && cfg.island.eyes && cfg.island.time_position == "left" && cfg.island.eye_color == "purple");
+            if legacy {
+                assert!(!cfg.voice.enabled && cfg.voice.dictation_key.is("alt+f9"));
+            }
+            let cfg = save_at(&p, "voice", &[("enabled", "true")]).unwrap();
+            assert!(cfg.voice.enabled && cfg.voice.dictation);
+            std::fs::remove_file(&p).unwrap();
+        }
+        let _ = std::fs::remove_dir(dir);
+    }
 
     #[test]
     fn managed_voice_choices_round_trip() {

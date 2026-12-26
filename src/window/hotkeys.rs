@@ -60,6 +60,33 @@ fn key_name(vk: u16) -> String {
 }
 
 impl Hotkey {
+    pub fn capture(vk: u16) -> Option<Self> {
+        use windows::Win32::UI::Input::KeyboardAndMouse::*;
+        if !(matches!(vk,0x30..=0x39|0x41..=0x5a|0x70..=0x87|0x20|0x2d|0x2c|0xc0)) {
+            return None;
+        }
+        let pressed = |k: VIRTUAL_KEY| unsafe { GetAsyncKeyState(k.0 as i32) < 0 };
+        let mut mods = 0;
+        for (key, m) in [(VK_CONTROL, MOD_CONTROL), (VK_MENU, MOD_ALT), (VK_SHIFT, MOD_SHIFT), (VK_LWIN, MOD_WIN), (VK_RWIN, MOD_WIN)] {
+            if pressed(key) {
+                mods |= m.0;
+            }
+        }
+        let key = Self(Some((mods, vk)));
+        Self::parse(&key.to_string())
+    }
+    pub fn available(self, hwnd: HWND) -> bool {
+        let Some((mods, vk)) = self.0 else {
+            return true;
+        };
+        unsafe {
+            if RegisterHotKey(Some(hwnd), 101, HOT_KEY_MODIFIERS(mods), vk.into()).is_err() {
+                return false;
+            }
+            let _ = UnregisterHotKey(Some(hwnd), 101);
+        }
+        true
+    }
     pub fn trigger(self) -> Option<u16> {
         self.0.map(|(_, vk)| vk)
     }

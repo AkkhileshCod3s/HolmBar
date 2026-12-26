@@ -59,6 +59,8 @@ const LANGUAGE_SETTINGS: &str = "ms-settings:regionlanguage";
 /// The self-test settings, carried into the worker.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Tuning {
+    wake: bool,
+    dictation: bool,
     /// Show short island messages for each step; never logged.
     debug: bool,
     /// Also take the wake word at Low confidence.
@@ -113,9 +115,9 @@ pub struct VoiceWatch {
 }
 
 impl VoiceWatch {
-    pub fn start(tx: EventSender, debug: bool, low_wake: bool, paths: SherpaPaths) -> VoiceWatch {
+    pub fn start(tx: EventSender, debug: bool, low_wake: bool, paths: SherpaPaths, wake: bool, dictation: bool) -> VoiceWatch {
         crate::voice::set_status(crate::voice::VoiceStatus::Starting);
-        let tuning = Tuning { debug, low_wake };
+        let tuning = Tuning { debug, low_wake, wake, dictation };
         let (ctx, crx) = channel();
         let (picks, clicks) = channel();
         let (dictations, requests) = channel();
@@ -183,8 +185,8 @@ impl VoiceWatch {
 
     /// The self-test settings this watch was started with, so the UI can tell
     /// when a reload needs a fresh worker.
-    pub fn tuning(&self) -> (bool, bool, &SherpaPaths) {
-        (self.tuning.debug, self.tuning.low_wake, &self.paths)
+    pub fn tuning(&self) -> (bool, bool, &SherpaPaths, bool, bool) {
+        (self.tuning.debug, self.tuning.low_wake, &self.paths, self.tuning.wake, self.tuning.dictation)
     }
 }
 
@@ -389,6 +391,10 @@ fn worker(
     cancel_slot: &CancelSlot,
     paths: &SherpaPaths,
 ) {
+    if !t.wake {
+        dictation_only(requests, alive, tx, paths);
+        return;
+    }
     // Prefer offline sherpa-onnx when the DLL and models are installed;
     // otherwise fall back seamlessly to Windows' built-in SpeechRecognizer.
     match SherpaEngine::try_load(paths) {
@@ -398,7 +404,10 @@ fn worker(
             return;
         }
         Err(_) if super::catalog::index(&paths.model).is_some() => {
-            say(tx, "Voice files unavailable. Download the model in Settings.", true);
+            tx.send(AppEvent::Voice(crate::voice::News::Trouble(Trouble {
+                text: "Voice files unavailable. Download the model in Settings.".into(),
+                settings: SOUND_SETTINGS,
+            })));
             crate::voice::set_status(crate::voice::VoiceStatus::Trouble("Check voice files".into()));
             return;
         }
@@ -475,7 +484,10 @@ fn sherpa_worker(
         worker.alive = Some(alive.clone());
     }
     if managed.is_some() && decoder.is_none() {
-        say(tx, "Voice model unavailable. Check the download or CPU compatibility.", true);
+        tx.send(AppEvent::Voice(crate::voice::News::Trouble(Trouble {
+            text: "Model unavailable. Check the download and CPU support.".into(),
+            settings: SOUND_SETTINGS,
+        })));
         crate::voice::set_status(crate::voice::VoiceStatus::Trouble("Model unavailable".into()));
         return;
     }
@@ -499,7 +511,9 @@ fn sherpa_worker(
             continue;
         }
         listener.reset(engine);
-        if let Ok(mut mic) = MicCapture::open() {
+        if mic_consent_trouble().is_none()
+            && let Ok(mut mic) = MicCapture::open()
+        {
             let mut last_packet = std::time::Instant::now();
             let mut ready = false;
             let mut chooser: Option<Chooser> = None;
@@ -595,26 +609,7 @@ fn sherpa_worker(
                     if r.ready() {
                         let mut r = recording.take().unwrap();
                         tx.send(AppEvent::Voice(crate::voice::News::Processing));
-                        let samples = std::mem::take(&mut r.pcm);
-                        let result = if samples.len() < 3200 { Some((String::new(), 0.)) } else { decoder.as_mut().and_then(|d| d.decode(samples, true)) };
-                        if !alive.load(Ordering::Acquire) {
-                            return;
-                        }
-                        let message = match result {
-                            Some((text, score)) if !text.is_empty() && score >= 0.38 => {
-                                if r.insert(&text, alive) {
-                                    "Dictation inserted"
-                                } else {
-                                    "Cannot type here. Check focus and permissions."
-                                }
-                            }
-                            Some(_) => "No clear speech detected.",
-                            None => {
-                                decoder = None;
-                                "Dictation failed. Restart voice in Settings."
-                            }
-                        };
-                        say(tx, message, false);
+                        finish_dictation(&mut r, &mut decoder, alive, tx);
                         listener.reset(engine);
                         if mic.read_16k_mono(&mut pcm).is_err() {
                             break;
@@ -1679,7 +1674,7 @@ fn live_managed_voice_lifecycle() {
     let paths = SherpaPaths { model: "small".into(), sherpa_dir: root.display().to_string(), ..Default::default() };
     paths.validate().unwrap();
     let (tx, _rx) = EventSender::new(Default::default());
-    let watch = VoiceWatch::start(tx, false, false, paths);
+    let watch = VoiceWatch::start(tx, false, false, paths, true, false);
     let guard = watch.alive.clone();
     for _ in 0..200 {
         if status() == VoiceStatus::Ready {
@@ -1698,4 +1693,120 @@ fn live_managed_voice_lifecycle() {
     assert_eq!(Arc::strong_count(&guard), 1);
     assert_eq!(status(), VoiceStatus::Off);
     assert_eq!(ready, VoiceStatus::Ready);
+}
+
+// With wake disabled no keyword recognizer or continuous microphone is needed.
+fn dictation_only(requests: &Receiver<Option<super::dictate::Recording>>, alive: &Arc<AtomicBool>, tx: &EventSender, paths: &SherpaPaths) {
+    use super::whisper;
+    let root = paths.dll_path().parent().unwrap().join("whisper");
+    let model = super::catalog::index(&paths.model).map(|i| super::catalog::MODELS[i]).unwrap_or(whisper::SMALL);
+    let mut decoder = whisper::Decoder::start(&root, model);
+    if let Some(d) = &mut decoder {
+        d.alive = Some(alive.clone());
+    } else {
+        tx.send(AppEvent::Voice(crate::voice::News::Trouble(Trouble {
+            text: "Dictation model unavailable. Check the download and CPU support.".into(),
+            settings: SOUND_SETTINGS,
+        })));
+        return;
+    }
+    crate::voice::set_status(crate::voice::VoiceStatus::Ready);
+    let mut pcm = Vec::new();
+    'next: while let Ok(request) = requests.recv() {
+        if !alive.load(Ordering::Acquire) {
+            return;
+        }
+        let Some(mut r) = request else {
+            say(tx, "Select a text field before dictating.", false);
+            continue;
+        };
+        if let Some(t) = mic_consent_trouble() {
+            tx.send(AppEvent::Voice(crate::voice::News::Trouble(t)));
+            continue;
+        }
+        let Ok(mut mic) = MicCapture::open() else {
+            let trouble =
+                mic_consent_trouble().unwrap_or(Trouble { text: "Cannot open microphone. Check the Windows input device.".into(), settings: SOUND_SETTINGS });
+            tx.send(AppEvent::Voice(crate::voice::News::Trouble(trouble)));
+            continue;
+        };
+        say(tx, "Dictating locally", true);
+        let mut last = std::time::Instant::now();
+        loop {
+            if !alive.load(Ordering::Acquire) {
+                return;
+            }
+            if !r.current() {
+                say(tx, "Dictation cancelled. Focus changed.", false);
+                continue 'next;
+            }
+            if mic.read_16k_mono(&mut pcm).is_err() || last.elapsed() > Duration::from_secs(3) {
+                say(tx, "Microphone disconnected. Check the input device.", false);
+                continue 'next;
+            }
+            if !pcm.is_empty() {
+                last = std::time::Instant::now();
+                r.pcm.extend_from_slice(&pcm);
+            }
+            if requests.try_recv().is_ok() || r.ready() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        drop(mic);
+        tx.send(AppEvent::Voice(crate::voice::News::Processing));
+        finish_dictation(&mut r, &mut decoder, alive, tx);
+        if decoder.is_none() {
+            return;
+        }
+    }
+}
+fn finish_dictation(r: &mut super::dictate::Recording, decoder: &mut Option<super::whisper::Decoder>, alive: &AtomicBool, tx: &EventSender) {
+    let samples = std::mem::take(&mut r.pcm);
+    let result = if samples.len() < 3200 { Some((String::new(), 0.)) } else { decoder.as_mut().and_then(|d| d.decode(samples, true)) };
+    if !alive.load(Ordering::Acquire) {
+        return;
+    }
+    let message = match result {
+        Some((text, score)) if !text.is_empty() && score >= 0.38 => {
+            if r.insert(&text, alive) {
+                "Dictation inserted"
+            } else {
+                "Cannot type here. Check focus and permissions."
+            }
+        }
+        Some(_) => "No clear speech detected.",
+        None => {
+            *decoder = None;
+            "Dictation failed. Restart voice in Settings."
+        }
+    };
+    say(tx, message, false);
+}
+
+#[test]
+#[ignore = "uses the cached Small model without opening the microphone"]
+fn dictation_only_releases_idle_worker() {
+    use crate::voice::{VoiceStatus, status};
+    let root = std::env::current_dir().unwrap().join(".tmp/studio-download-test");
+    let paths = SherpaPaths { model: "small".into(), sherpa_dir: root.display().to_string(), ..Default::default() };
+    let (tx, _rx) = EventSender::new(Default::default());
+    let watch = VoiceWatch::start(tx, false, false, paths, false, true);
+    let guard = watch.alive.clone();
+    for _ in 0..100 {
+        if status() == VoiceStatus::Ready {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    assert_eq!(status(), VoiceStatus::Ready);
+    drop(watch);
+    for _ in 0..100 {
+        if Arc::strong_count(&guard) == 1 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    assert_eq!(Arc::strong_count(&guard), 1);
+    assert_eq!(status(), VoiceStatus::Off);
 }

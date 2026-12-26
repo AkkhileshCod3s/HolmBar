@@ -280,7 +280,8 @@ fn transfer(dir: &Path, i: usize, action: &AtomicU8) -> Outcome<()> {
     }
     Ok(())
 }
-pub fn start(i: usize) {
+pub fn start(i: usize, enable: Option<&'static str>) {
+    static PENDING: Mutex<Option<(usize, &'static str)>> = Mutex::new(None);
     let mut state = STATE.lock().unwrap();
     if state.busy || i >= MODELS.len() {
         return;
@@ -289,15 +290,34 @@ pub fn start(i: usize) {
         *state = State { message: "Decoder missing. Install the complete HolmBar build.", ..Default::default() };
         return;
     }
+    let mut pending = PENDING.lock().unwrap();
+    if let Some(key) = enable {
+        *pending = Some((i, key));
+    }
+    let activate = pending.filter(|(id, _)| *id == i && state.message != "Cancelled").map(|(_, key)| key).or(enable);
+    drop(pending);
     *state = State { id: Some(i), busy: true, message: "Checking disk space", ..Default::default() };
     ACTION.store(0, Ordering::Release);
     drop(state);
     crate::net::spawn("voice download", move || {
         let dir = root();
-        let result = transfer(&dir, i, &ACTION);
+        let result = transfer(&dir, i, &ACTION).and_then(|_| {
+            if ACTION.load(Ordering::Acquire) == 2 {
+                return Err(STOP);
+            }
+            if let Some(key) = activate {
+                use crate::settings::edit::{save_keys, toml_string};
+                save_keys("voice", &[("model", &toml_string(IDS[i])), (key, "true")]).map_err(|_| "Installed. Could not save settings. Select Use.")?;
+            }
+            Ok(())
+        });
         let mut state = STATE.lock().unwrap();
         state.busy = false;
+        if result.is_ok() || ACTION.load(Ordering::Acquire) == 2 {
+            *PENDING.lock().unwrap() = None;
+        }
         state.message = match (result, ACTION.load(Ordering::Acquire)) {
+            (Ok(()), _) if activate.is_some() => "Installed and enabled.",
             (Ok(()), _) => "Installed. Choose Use to enable.",
             (_, 2) => {
                 discard(&dir, i);
@@ -409,6 +429,46 @@ mod tests {
                 println!("{} round {round} took {} ms, matched={}", NAMES[i], start.elapsed().as_millis(), text.contains("chrome"));
                 assert!(!text.is_empty());
             }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires a disposable test exe in .tmp/eyes-sandbox and the verified local model cache"]
+    fn auto_enable_after_verified_transfer() {
+        let sandbox = std::env::current_dir().unwrap().join(".tmp/eyes-sandbox");
+        assert_eq!(std::env::current_exe().unwrap().parent().unwrap().canonicalize().unwrap(), sandbox.canonicalize().unwrap());
+        let dir = root();
+        let cached = std::env::current_dir().unwrap().join(".tmp/studio-download-test");
+        for asset in bundle(0) {
+            for src in files(&cached, asset).into_iter().chain([cached.join(asset.sha)]) {
+                let dst = dir.join(src.strip_prefix(&cached).unwrap());
+                fs::create_dir_all(dst.parent().unwrap()).unwrap();
+                if !dst.exists() {
+                    fs::copy(&src, dst).unwrap();
+                }
+            }
+        }
+        for key in ["enabled", "dictation"] {
+            let path = crate::config::config_path();
+            let legacy = key == "dictation";
+            fs::write(&path, if legacy { "[island]\npets=true\n[voice]\nenabled=false" } else { "" }).unwrap();
+            let asset = &FILES[COMMON];
+            fs::remove_file(dir.join(asset.sha)).unwrap();
+            fs::rename(dir.join(asset.path), partial(&dir, asset)).unwrap();
+            assert!(!installed(0));
+            start(0, Some(key));
+            for _ in 0..500 {
+                if !state().busy {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(25));
+            }
+            assert!(installed(0));
+            let c = crate::config::parse(&fs::read_to_string(path).unwrap()).unwrap();
+            assert_eq!(c.voice.enabled, !legacy);
+            assert_eq!(c.voice.dictation, legacy);
+            assert_eq!(c.island.pets, legacy);
+            assert_eq!(c.voice.model, "small");
         }
     }
 }
