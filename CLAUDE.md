@@ -419,6 +419,11 @@ shows a click-through window.
 
 ## Voice control
 
+For a standalone release build run ./scripts/build-desktop.ps1 from PowerShell.
+It builds the pinned CPU helper embedded by build.rs. Scripts for installation,
+release and Store preparation run it automatically. Managed models are opt-in,
+in data/eva-v1. Package the executable alone for a first-run model chooser.
+
 The portable bundle enables voice by default when both model sets and DLLs
 are present. Respect explicit `[voice] enabled`. See [docs/voice.md](docs/voice.md)
 for layouts and the isolated packaging and test commands. Never zip an existing

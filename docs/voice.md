@@ -1,6 +1,50 @@
 # Hey Eva on Windows
 
-## Compare the models on this microphone
+## Optional setup
+
+Choose **Settings → Voice** or skip the first-run offer with **Not now**.
+Download one model, then select **Use** to enable it. Pause leaves a partial
+file for resume. After restart choose Download again to continue. Cancel
+discards the current partial. Completed shared files stay available.
+The managed library and license notices are in data/eva-v1. Disable voice
+before deleting the current model. Deleting a model never deletes an old
+portable bundle. Uninstall can keep or remove the entire data directory.
+
+Whisper Small is the default recommendation. The Whisper models are
+multilingual Q5 variants with Hindi support. Parakeet V3 is int8 and has
+no Hindi support. The memory figures are indicative system RAM budgets.
+Eva commands use English recognition including Hinglish aliases. Dictation
+uses automatic language detection on managed Whisper models. The managed
+worker checks for speech with Silero before transcription.
+
+With voice enabled, focus a text field, then hold Ctrl+Alt+D while speaking.
+In toggle mode press again to finish. Settings offers alternative shortcuts.
+A phrase ends after 17 seconds. Changing the active window cancels insertion.
+Avoid sensitive fields. Browser tabs and fields can share a native window.
+Speech and dictation are local. Questions use the configured chat service.
+
+### Verify the optional build on your microphone
+
+1. Start from a fresh writable folder. Choose Not now and check that the
+   microphone is idle. Reopen Settings, choose Voice, download Small and
+   select Use. Wait for Listening for Hey Eva.
+2. With an empty document, say “Hey Eva, open Notepad”, then “Hey Eva,
+   Notepad band karo”. Check that a save prompt stays in control if one
+   appears. Try ten times in quiet and again near a fan. Say “open Notepad”
+   without the wake word and check that nothing happens.
+3. Say “Hey Eva, what is the capital of India?” and check the notch with
+   your existing provider. Try an ambiguous app name and cancel.
+4. In a blank document dictate “The meeting starts at eleven” in both modes.
+   Try Hindi with a Whisper model. Switch apps halfway through and check
+   that neither receives the text. Disable voice and check Windows mic use.
+5. Switch to another model, then remove the unused one. Restart HolmBar
+   and check the retained selection and your pet settings.
+
+## Legacy portable builds
+
+The following comparison test uses the older bundle with Test-Eva.cmd and both Whisper files. For the optional download build use the microphone checklist below or test directly from Settings.
+
+### Compare the models on this microphone
 
 Quit HolmBar from the tray. In the extracted folder double-click
 `Test-Eva.cmd`. For each prompt click OK, wait one second and speak
@@ -178,19 +222,21 @@ application is launched or closed by replay. Results can vary with model
 precision and hardware. These are development fixtures and were also used
 for tuning. They cannot estimate accuracy for new speakers.
 
-### Building the Whisper-enabled ZIP
+### Building with optional voice
 
-The worker is a static x64 CPU build of whisper.cpp v1.9.6. On machines
-without AVX2, FMA or F16C, the original recognizer remains available.
-Build with Visual Studio C++ tools and CMake. From the repository root,
-with the upstream source extracted to `.tmp/whisper.cpp-1.9.6`, run
+Run these from the repository root using Visual Studio C++ build tools and CMake.
 
-```powershell
-cmake -S scripts/whisper -B .tmp/wh-static -A x64 "-DWHISPER_SOURCE=$PWD/.tmp/whisper.cpp-1.9.6"
-cmake --build .tmp/wh-static --config Release --target eva-whisper
-```
+    ./scripts/build-desktop.ps1
+    ./scripts/portable.ps1
 
-In `app/voice/whisper` place `eva-whisper.exe` from the Release directory,
+The build script checks the source hashes and builds a static CPU helper.
+The executable embeds it. Managed voice requires x64 AVX2, FMA and F16C.
+The legacy bundle continues to support its original recognizer.
+The optional portable package contains the executable alone.
+
+### Legacy bundle
+
+In the legacy app/voice/whisper directory keep the existing eva-whisper.exe,
 the upstream MIT licenses as `whisper-cpp-license.txt` and
 `whisper-model-license.txt`, and two multilingual files from
 `ggerganov/whisper.cpp`. The tested model SHA-256 digests are
