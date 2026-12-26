@@ -337,6 +337,22 @@ mod tests {
     }
 
     #[test]
+    fn voice_files_survive_upgrade_and_optional_removal() {
+        let d = folder("voice-upgrade");
+        put(b"first", &d).unwrap();
+        let model = d.join("data/eva-v1/whisper/small.bin");
+        std::fs::create_dir_all(model.parent().unwrap()).unwrap();
+        std::fs::write(&model, b"voice").unwrap();
+        put(b"upgrade", &d).unwrap();
+        assert_eq!(std::fs::read(&model).unwrap(), b"voice");
+        remove_files(&d, false).unwrap();
+        assert!(model.exists());
+        put(b"reinstall", &d).unwrap();
+        remove_files(&d, true).unwrap();
+        assert!(!model.exists());
+    }
+
+    #[test]
     fn a_new_version_takes_the_place_and_settings_stay() {
         let d = folder("put").join("Holmbar");
         put(b"one", &d).unwrap();

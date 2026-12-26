@@ -25,17 +25,17 @@ use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
 
 use super::identity::Outcome;
 use super::install;
-use crate::config::{Rgba, Theme};
+use crate::config::Theme;
 use crate::layout::RectF;
 use crate::log;
 use crate::render::device::RenderDevice;
 use crate::settings::widgets::{self, switch};
-use crate::settings::window::{aurora, glass, raise};
+use crate::settings::window::{background, glass, raise};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 
 const CLASS: PCWSTR = w!("HolmbarSetup");
-const W: f32 = 520.0;
-const H: f32 = 372.0;
+const W: f32 = 564.0;
+const H: f32 = 400.0;
 const PAD: f32 = 28.0;
 const LINE: f32 = 18.0;
 const STYLE: WINDOW_STYLE = WINDOW_STYLE(WS_OVERLAPPED.0 | WS_CAPTION.0 | WS_SYSMENU.0 | WS_MINIMIZEBOX.0);
@@ -45,12 +45,7 @@ const WM_DONE: u32 = WM_APP + 1;
 const WM_LEAVE: u32 = WM_APP + 2;
 /// The first Windows 11.
 const WINDOWS_11: u32 = 22000;
-const WHITE: Rgba = Rgba(0xFF, 0xFF, 0xFF, 0xFF);
-const INK: Rgba = Rgba(0x10, 0x10, 0x12, 0xFF);
-
-fn faint(a: u8) -> Rgba {
-    Rgba(0xFF, 0xFF, 0xFF, a)
-}
+use crate::settings::widgets::faint;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Page {
@@ -267,6 +262,10 @@ impl Win {
     fn handle(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
         match msg {
             WM_SIZE => self.layout(),
+            windows::Win32::UI::WindowsAndMessaging::WM_SETTINGCHANGE => {
+                glass(self.hwnd);
+                self.redraw();
+            }
             WM_DPICHANGED => {
                 self.scale = (wparam.0 & 0xFFFF) as f32 / 96.0;
                 let r = unsafe { &*(lparam.0 as *const RECT) };
@@ -377,11 +376,9 @@ impl Win {
 
     fn redraw(&mut self) {
         let mut hits = Vec::new();
-        let blur = crate::render::transparency_enabled();
+
         let res = draw_on(&self.surface, &self.dev.dwrite, &self.text, &theme(), self.scale, |p| {
-            if !blur {
-                aurora(p, W, H);
-            }
+            background(p, W, H);
             draw(p, &self.page, &mut hits);
         });
         if let Err(e) = res {
@@ -392,51 +389,64 @@ impl Win {
 }
 
 fn theme() -> Theme {
-    let accent = Theme::default().accent;
-    Theme { text: WHITE, subtext: faint(0x9E), accent: Rgba(accent.0, accent.1, accent.2, 0xFF), ..Theme::default() }
+    Theme { text: faint(255), subtext: faint(0x9E), accent: widgets::accent(), ..Theme::default() }
 }
 
 fn draw(p: &mut Painter, page: &Page, hits: &mut Vec<(RectF, Hit)>) {
-    draw_head(p);
+    draw_head(p, page);
     let body = RectF { x: PAD, y: 100.0, w: W - 2.0 * PAD, h: H - 100.0 - 76.0 };
     match page {
         Page::Install { dir, notifications } => {
             draw_folder(p, RectF { h: 64.0, ..body }, &dir.to_string_lossy(), hits);
             let r = RectF { y: body.y + 72.0, h: 64.0, ..body };
             draw_switch(p, r, tr("Notifications in the island"), tr("Windows asks for your permission once"), *notifications, hits);
+            p.text(
+                "Voice is optional. Choose a local model on first launch.",
+                RectF { x: PAD, y: 260., w: W - 2. * PAD, h: 24. },
+                &TextStyle { size: 13., color: faint(220), ..Default::default() },
+            );
             note(p, tr("It starts with Windows, for this account only."));
         }
         Page::Remove { dir, data } => {
             draw_text(p, body, tr("Remove Holmbar from this PC?"), &trf("It is in {}", &[&dir.display()]));
             let r = RectF { y: body.y + 84.0, h: 64.0, ..body };
             draw_switch(p, r, tr("Delete settings and history too"), tr("Clipboard history, screenshots and wallpapers"), *data, hits);
+            note(p, if *data { "Also permanently deletes downloaded voice models." } else { "Settings and voice models will be kept." });
         }
         Page::Busy(what) => draw_text(p, body, tr("One moment"), what),
         Page::Done(title, text) => draw_text(p, body, title, text),
         Page::Trouble(text) => draw_text(p, body, tr("That didn't work"), text),
     }
     if let Some(label) = page.button() {
-        let st = TextStyle { size: 13.5, weight: 700, color: INK, align: Align::Center, ..TextStyle::default() };
+        let st = TextStyle { size: 13.5, weight: 700, color: widgets::on_accent(), align: Align::Center, ..TextStyle::default() };
         // At least as wide as before; wider when its word needs it.
         let w = (p.text_width(label, &st).ceil() + 40.0).max(116.0);
         let b = RectF { x: W - PAD - w, y: H - 60.0, w, h: 36.0 };
         let accent = p.theme.accent;
-        p.round_rect(b, 18.0, accent);
+        p.round_rect(b, 6.0, accent);
         p.text(label, b, &st);
         hits.push((b, Hit::Main));
     }
 }
 
-fn draw_head(p: &mut Painter) {
+fn draw_head(p: &mut Painter, page: &Page) {
     p.holmbar_logo(RectF { x: PAD, y: 27.0, w: 46.0, h: 46.0 });
-    let title = TextStyle { size: 22.0, weight: 700, color: WHITE, ..TextStyle::default() };
-    p.text("Holmbar", RectF { x: PAD + 60.0, y: 26.0, w: 240.0, h: 30.0 }, &title);
+    let title = TextStyle { size: 22.0, weight: 700, color: faint(255), ..TextStyle::default() };
+    p.text(
+        match page {
+            Page::Install { .. } => "Install HolmBar",
+            Page::Remove { .. } => "Uninstall HolmBar",
+            _ => "HolmBar",
+        },
+        RectF { x: PAD + 60.0, y: 26.0, w: 240.0, h: 30.0 },
+        &title,
+    );
     let sub = TextStyle { size: 12.0, color: faint(0x96), ..TextStyle::default() };
     p.text(&trf("Version {}", &[&env!("CARGO_PKG_VERSION")]), RectF { x: PAD + 60.0, y: 55.0, w: 240.0, h: 18.0 }, &sub);
 }
 
 fn draw_text(p: &mut Painter, r: RectF, title: &str, text: &str) {
-    let t = TextStyle { size: 16.0, weight: 700, color: WHITE, ..TextStyle::default() };
+    let t = TextStyle { size: 16.0, weight: 700, color: faint(255), ..TextStyle::default() };
     p.text(title, RectF { h: 24.0, ..r }, &t);
     let st = TextStyle { size: 13.0, color: faint(0xC0), ellipsis: false, ..TextStyle::default() };
     // Text stands in the middle of its place: give it just as much as it needs.
@@ -456,14 +466,14 @@ fn note(p: &mut Painter, text: &str) {
 /// A card with a label and what stands under it, as in Settings.
 fn card(p: &mut Painter, r: RectF, label: &str, text: &str, room: f32) {
     widgets::card(p, r);
-    let st = TextStyle { size: 13.5, weight: 600, color: WHITE, ..TextStyle::default() };
+    let st = TextStyle { size: 13.5, weight: 600, color: faint(255), ..TextStyle::default() };
     p.text(label, RectF { x: r.x + 18.0, y: r.y + 12.0, w: r.w - 36.0 - room, h: 20.0 }, &st);
     let st = TextStyle { size: 11.5, color: faint(0x96), ..TextStyle::default() };
     p.text(text, RectF { x: r.x + 18.0, y: r.y + 33.0, w: r.w - 36.0 - room, h: 18.0 }, &st);
 }
 
 fn draw_folder(p: &mut Painter, r: RectF, dir: &str, hits: &mut Vec<(RectF, Hit)>) {
-    let st = TextStyle { size: 12.0, weight: 600, color: WHITE, align: Align::Center, ..TextStyle::default() };
+    let st = TextStyle { size: 12.0, weight: 600, color: faint(255), align: Align::Center, ..TextStyle::default() };
     let w = (p.text_width(tr("Change"), &st).ceil() + 28.0).max(78.0);
     card(p, r, tr("Folder"), dir, w + 12.0);
     let b = RectF { x: r.x + r.w - 18.0 - w, y: r.y + 17.0, w, h: 30.0 };
@@ -485,7 +495,7 @@ mod tests {
     fn hits(name: &str, page: &Page) -> Vec<Hit> {
         let mut hits = Vec::new();
         crate::ui::painter::shot::take(name, W as u32, H as u32, |p| {
-            aurora(p, W, H);
+            background(p, W, H);
             draw(p, page, &mut hits);
         });
         assert!(hits.iter().all(|(r, _)| r.x >= 0.0 && r.x + r.w <= W && r.y + r.h <= H));
