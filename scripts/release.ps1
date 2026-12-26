@@ -42,7 +42,7 @@ try {
     $new = ([regex]'(?m)^version = "[^"]*"').Replace($toml, "version = `"$Version`"", 1)
     if ($new -ne $toml) { [IO.File]::WriteAllText("$root\Cargo.toml", $new) }
     Step 'Tests' { cargo test --quiet }
-    Step 'Build' { cargo build --release }
+    Step 'Build' { & "$PSScriptRoot\build-desktop.ps1" }
 
     $dist = Join-Path $root 'dist'
     New-Item -ItemType Directory -Force $dist | Out-Null

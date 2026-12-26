@@ -29,6 +29,7 @@ Push-Location $root
 try {
     # A folder of its own, so that this copy never ends up in a release.
     Step 'Tests' { cargo test --quiet --features store --target-dir target\store }
+    & "$PSScriptRoot\prepare-voice.ps1"
     Step 'Build' { cargo build --release --features store --target-dir target\store }
 
     $layout = Join-Path $root 'dist\store'

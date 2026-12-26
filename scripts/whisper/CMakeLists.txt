@@ -16,3 +16,10 @@ add_subdirectory("${WHISPER_SOURCE}" whisper-build EXCLUDE_FROM_ALL)
 add_executable(eva-whisper worker.cpp)
 target_link_libraries(eva-whisper PRIVATE whisper)
 target_compile_features(eva-whisper PRIVATE cxx_std_17)
+
+target_include_directories(eva-whisper PRIVATE "${SHERPA_HEADER_DIR}")
+target_compile_definitions(eva-whisper PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+
+if(MSVC)
+    target_link_options(eva-whisper PRIVATE "/DEPENDENTLOADFLAG:0x800")
+endif()

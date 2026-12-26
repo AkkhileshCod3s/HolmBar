@@ -14,7 +14,7 @@ New-Item -ItemType Directory -Force $env:TEMP | Out-Null
 
 Push-Location $root
 try {
-    cargo build --release
+    & "$PSScriptRoot\build-desktop.ps1"
     if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 } finally { Pop-Location }
 

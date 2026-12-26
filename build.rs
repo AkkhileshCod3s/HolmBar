@@ -1,6 +1,15 @@
 // Embeds res/app.rc (Windows manifest: per-monitor DPI v2, long paths; the
 // app icon).
 fn main() {
+    // Embed only the compiled local decoder, never an installation or its data.
+    let worker = ".tmp/eva-whisper/Release/eva-whisper.exe";
+    println!("cargo:rerun-if-changed={worker}");
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    let bytes = std::fs::read(worker).unwrap_or_default();
+    if bytes.is_empty() {
+        println!("cargo:warning=Run scripts/prepare-voice.ps1 before packaging to enable downloadable speech models");
+    }
+    std::fs::write(out.join("voice-worker.bin"), bytes).unwrap();
     println!("cargo:rerun-if-changed=res/app.rc");
     println!("cargo:rerun-if-changed=res/app.manifest");
     println!("cargo:rerun-if-changed=res/holmbar.ico");
@@ -8,9 +17,7 @@ fn main() {
     // folder, where anyone's DLL may lie, and asks for an administrator.
     println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
     let rc = if std::env::var_os("CARGO_FEATURE_STORE").is_some() { store_resources() } else { "res/app.rc".into() };
-    embed_resource::compile(rc, embed_resource::NONE)
-        .manifest_required()
-        .expect("failed to compile res/app.rc");
+    embed_resource::compile(rc, embed_resource::NONE).manifest_required().expect("failed to compile res/app.rc");
 }
 
 /// The Store's package gives the app its identity, so its manifest names no
