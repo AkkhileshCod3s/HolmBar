@@ -203,28 +203,32 @@ fn start(dir: &Path) -> Result<(), String> {
     run.current_dir(dir).spawn().map(|_| ()).map_err(|e| trf("It couldn't be started: {}", &[&e]))
 }
 
-fn write(name: &str, text: &str) -> windows::core::Result<()> {
+fn write(key: PCWSTR, name: &str, text: &str) -> windows::core::Result<()> {
     let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
-    unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, APPS_KEY, &HSTRING::from(name), REG_SZ.0, Some(wide.as_ptr().cast()), size_of_val(&wide[..]) as u32) }.ok()
+    unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, key, &HSTRING::from(name), REG_SZ.0, Some(wide.as_ptr().cast()), size_of_val(&wide[..]) as u32) }.ok()
 }
 
-fn write_number(name: &str, n: u32) -> windows::core::Result<()> {
-    unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, APPS_KEY, &HSTRING::from(name), REG_DWORD.0, Some((&raw const n).cast()), 4) }.ok()
+fn write_number(key: PCWSTR, name: &str, n: u32) -> windows::core::Result<()> {
+    unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, key, &HSTRING::from(name), REG_DWORD.0, Some((&raw const n).cast()), 4) }.ok()
 }
 
 /// Into Windows' list of installed apps.
 fn list(dir: &Path, size: usize) -> windows::core::Result<()> {
+    list_at(APPS_KEY, dir, size)
+}
+
+fn list_at(key: PCWSTR, dir: &Path, size: usize) -> windows::core::Result<()> {
     let exe = dir.join(EXE);
-    write("DisplayName", NAME)?;
-    write("DisplayVersion", env!("CARGO_PKG_VERSION"))?;
-    write("Publisher", env!("CARGO_PKG_AUTHORS"))?;
-    write("DisplayIcon", &exe.to_string_lossy())?;
-    write("InstallLocation", &dir.to_string_lossy())?;
-    write("UninstallString", &format!("\"{}\" {}", exe.display(), super::UNINSTALL))?;
-    write("URLInfoAbout", crate::update::PAGE)?;
-    write_number("EstimatedSize", (size / 1024) as u32)?;
-    write_number("NoModify", 1)?;
-    write_number("NoRepair", 1)
+    write(key, "DisplayName", NAME)?;
+    write(key, "DisplayVersion", env!("CARGO_PKG_VERSION"))?;
+    write(key, "Publisher", env!("CARGO_PKG_AUTHORS"))?;
+    write(key, "DisplayIcon", &exe.to_string_lossy())?;
+    write(key, "InstallLocation", &dir.to_string_lossy())?;
+    write(key, "UninstallString", &format!("\"{}\" {}", exe.display(), super::UNINSTALL))?;
+    write(key, "URLInfoAbout", crate::update::PAGE)?;
+    write_number(key, "EstimatedSize", (size / 1024) as u32)?;
+    write_number(key, "NoModify", 1)?;
+    write_number(key, "NoRepair", 1)
 }
 
 fn shortcut_file() -> Option<PathBuf> {
@@ -334,6 +338,39 @@ mod tests {
         std::fs::write(d.join("file"), "x").unwrap();
         assert!(stage(b"one", &d.join("file").join("Holmbar")).is_err());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    #[ignore = "writes and removes only a temporary registry test entry"]
+    fn isolated_registration() {
+        let name = HSTRING::from(format!(r"Software\HolmBarRegistrationTest-{}", std::process::id()));
+        let key = PCWSTR(name.as_ptr());
+        let value = |field: &str| {
+            let mut buf = [0u16; 512];
+            let mut len = size_of_val(&buf) as u32;
+            unsafe { RegGetValueW(HKEY_CURRENT_USER, key, &HSTRING::from(field), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut len)) }
+                .ok()
+                .unwrap();
+            String::from_utf16_lossy(&buf[..len as usize / 2 - 1])
+        };
+        let dir = folder("registration");
+        list_at(key, &dir, 2048).unwrap();
+        let fresh = value("Publisher");
+        let uninstall = value("UninstallString");
+        write(key, "Publisher", "Previous").unwrap();
+        list_at(key, &dir, 4096).unwrap();
+        let updated = value("Publisher");
+        let command = value("UninstallString");
+        unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, key) }.ok().unwrap();
+        assert_eq!(fresh, "[Akhilesh:AkkhileshCod3s]");
+        assert_eq!(updated, fresh);
+        assert_eq!(command, uninstall);
+        assert!(command.contains(super::super::UNINSTALL));
+    }
+
+    #[test]
+    fn publisher_for_install_and_update() {
+        assert_eq!(env!("CARGO_PKG_AUTHORS"), "[Akhilesh:AkkhileshCod3s]");
     }
 
     #[test]
