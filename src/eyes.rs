@@ -54,10 +54,18 @@ impl Eyes {
         }
         changed
     }
-    pub fn draw(&self, p: &mut Painter, r: RectF, c: Rgba) {
+    pub fn draw(&self, p: &mut Painter, r: RectF, c: Rgba, tint: Rgba) {
+        // Keep the chosen eye colour, even for white eyes on a light theme.
+        let bg = crate::config::accent::luminance(tint);
+        let fg = crate::config::accent::luminance(c);
+        let outline = fg.max(bg) + 0.05 < 3.0 * (fg.min(bg) + 0.05);
         let h = (16. * self.lid).max(1.6).min(r.h * 0.64);
         for gap in [-8., 8.] {
             let eye = RectF { x: r.x + r.w / 2. + gap + self.x - 3.5, y: r.y + r.h / 2. + self.y - h / 2., w: 7., h };
+            if outline {
+                let edge = if bg > 0.18 { Rgba(0, 0, 0, 190) } else { Rgba(255, 255, 255, 190) };
+                p.round_rect(eye.inset(-1.), 3.5f32.min(h / 2.) + 1., edge);
+            }
             p.round_rect(eye, 3.5f32.min(h / 2.), c);
         }
     }

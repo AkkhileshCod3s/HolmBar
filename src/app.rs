@@ -1056,11 +1056,7 @@ impl App {
         if size != SizeClass::Idle || self.target_rect != target {
             self.visual.remove_pets();
         }
-        let retheme = self.cfg.current.island.eyes && size != self.size;
         self.size = size;
-        if retheme {
-            self.set_island_theme();
-        }
         self.target_rect = target;
         self.area = area;
         self.keep_room();
@@ -1176,21 +1172,16 @@ impl App {
                     let clock = if cfg.pets && cfg.pet_location != "taskbar" && !self.pets.fullscreen { crate::pets::clock_area(full) } else { full };
                     let eyes = cfg.eyes && !self.pets.fullscreen;
                     let clock = if eyes { crate::eyes::clock(clock, cfg.time_position == "left") } else { clock };
-                    let mut ink = theme.clone();
-                    if eyes {
-                        ink.text = crate::eyes::color("white");
-                        ink.subtext = crate::config::Rgba(195, 195, 195, 255);
-                    }
                     if cfg.time_on_taskbar() {
                         if let Some(timer) = panels.iter().find_map(|p| p.countdown()) {
                             let lane = RectF { x: clock.x - 54. - clock.w, ..clock };
-                            p.text(&timer, lane, &TextStyle { size: 11., color: ink.accent, align: crate::ui::painter::Align::Center, ..TextStyle::default() });
+                            p.text(&timer, lane, &TextStyle { size: 11., color: theme.accent, align: crate::ui::painter::Align::Center, ..TextStyle::default() });
                         }
                         if let Some(ind) = dot.as_ref() {
-                            draw_indicator(p, ind, RectF { x: clock.x + clock.w - 21., w: 16., ..clock }, 11., ink.accent);
+                            draw_indicator(p, ind, RectF { x: clock.x + clock.w - 21., w: 16., ..clock }, 11., theme.accent);
                         }
                     } else {
-                        draw_idle(p, clock, &ink, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
+                        draw_idle(p, clock, &theme, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
                     }
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
@@ -1884,9 +1875,6 @@ impl App {
             Some(c) => crate::config::Theme { tint: crate::render::music_tint(theme.tint, c), ..theme },
             None => theme,
         };
-        if self.cfg.current.island.eyes && self.size == SizeClass::Idle {
-            return solid_of(crate::config::Theme { tint: crate::config::Rgba(0, 0, 0, 255), ..theme });
-        }
         if self.solid_now { solid_of(theme) } else { theme }
     }
 
@@ -1899,7 +1887,7 @@ impl App {
     /// Tints the island with the playing music's colour, or stops.
     fn follow_music_colour(&mut self, live: Option<crate::config::Rgba>) {
         let want = music_colour(live, self.cfg.current.music.tint, self.size);
-        let solid = solid_closed(self.cfg.current.island.solid, self.size) || (self.cfg.current.island.eyes && self.size == SizeClass::Idle);
+        let solid = solid_closed(self.cfg.current.island.solid, self.size);
         if want != self.tinted || solid != self.solid_now {
             self.tinted = want;
             self.solid_now = solid;
@@ -2032,7 +2020,7 @@ impl App {
                         self.pets.draw(p, body, &cfg.island);
                     }
                     if eyes {
-                        self.eyes.draw(p, body, crate::eyes::color(&cfg.island.eye_color));
+                        self.eyes.draw(p, body, crate::eyes::color(&cfg.island.eye_color), cfg.active_theme().tint);
                     }
                 });
             }

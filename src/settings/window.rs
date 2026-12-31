@@ -1108,17 +1108,18 @@ impl View {
         })
         .min(r.w / 2.0 - 40.0);
         let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y: r.y + r.h / 2.0 - isl.collapsed_h / 2.0, w: cw, h: isl.collapsed_h };
-        p.round_rect(closed, isl.radius_collapsed.min(closed.h / 2.0), fill);
+        let radius = isl.radius_collapsed.min(closed.h / 2.0);
+        p.round_rect(closed, radius, if isl.solid { Rgba(fill.0, fill.1, fill.2, 255) } else { fill });
+        p.round_rect_stroke(closed, radius, 1., faint(88));
         if isl.eyes {
-            p.round_rect(closed, isl.radius_collapsed.min(closed.h / 2.), Rgba(0, 0, 0, 255));
             let mut eyes = crate::eyes::Eyes::default();
             eyes.update(150, 0., 0.);
-            eyes.draw(p, closed, crate::eyes::color(&isl.eye_color));
+            eyes.draw(p, closed, crate::eyes::color(&isl.eye_color), theme.tint);
             if !isl.time_on_taskbar() {
                 p.text(
                     "10:08",
                     crate::eyes::clock(closed, isl.time_position == "left"),
-                    &TextStyle { size: 12., weight: 600, color: WHITE, align: Align::Center, ..Default::default() },
+                    &TextStyle { size: 12., weight: 600, color: theme.text, align: Align::Center, ..Default::default() },
                 );
             }
         } else {
@@ -1127,6 +1128,7 @@ impl View {
         let k = (r.h - 24.0) / isl.expanded_h;
         let open = RectF { w: isl.expanded_w * k, h: isl.expanded_h * k, x: r.x + r.w * 0.72 - isl.expanded_w * k / 2.0, y: r.y + 12.0 };
         p.round_rect(open, isl.radius_expanded * k, fill);
+        p.round_rect_stroke(open, isl.radius_expanded * k, 1., faint(88));
         let st = TextStyle { size: 11.0, align: Align::Center, ..TextStyle::default() };
         p.text(&format!("{} · {} · {}", tr("Music"), tr("Tasks"), tr("Clipboard")), RectF { y: open.y + 8.0, h: 16.0, ..open }, &TextStyle { color: theme.text, ..st });
         p.progress(RectF { x: open.x + 16.0, y: open.y + open.h - 22.0, w: open.w - 32.0, h: 4.0 }, 0.4, theme.accent);
@@ -1678,6 +1680,37 @@ mod tests {
         let mut hits = Vec::new();
         crate::ui::painter::shot::take(name, W as u32, H as u32, |p| v.draw(p, &mut hits));
         hits
+    }
+
+    #[test]
+    fn notch_preview_follows_theme_and_has_a_visible_edge() {
+        use crate::ui::painter::shot;
+        let dev = shot::device();
+        let mut page = view("Appearance", Pointer::default());
+        page.cfg.island.eyes = true;
+        page.cfg.island.time_position = "off".into();
+        let r = RectF { x: 0., y: 0., w: 640., h: 120. };
+        for light in [false, true] {
+            widgets::LIGHT.set(light);
+            for theme in ["black", "ocean", "light"] {
+                page.cfg.theme = theme.into();
+                let pixels = shot::drawn(&dev, (1280, 240), 2., (0, 0), WHITE, |p| page.draw_preview(p, r));
+                let pixel = |x: usize| &pixels[(120 * 1280 + x) * 4..][..3];
+                let fill = pixel(240);
+                match theme {
+                    "black" => assert_eq!(fill, &[0, 0, 0]),
+                    "ocean" => assert!(fill[0] > fill[2]),
+                    _ => assert!(fill[2] > 170),
+                }
+                // Left edge of the 156 DIP pill, centred at x = 160.
+                assert_ne!(pixel(164), pixel(150));
+                if theme == "light" {
+                    assert!((293..304).any(|x| pixel(x)[2] < 150), "white eye needs a dark edge");
+                }
+                drawn(&format!("preview-{theme}-{light}"), &mut page);
+            }
+        }
+        widgets::LIGHT.set(false);
     }
 
     #[test]
