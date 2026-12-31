@@ -130,23 +130,21 @@ impl Breed {
     pub fn coat(self, i: usize) -> Rgba {
         rgb(self.coats[i])
     }
+    fn timing(self, span: f32) -> (f32, f32, f32) {
+        if matches!(self.kind, Rabbit | Frog) {
+            return ((span / self.stride).ceil() * self.period, 0., 0.);
+        }
+        let speed = self.stride / self.period;
+        let jump = (speed * self.air * 1.6).min(span * 0.48);
+        ((span - jump) / speed, self.air, jump)
+    }
     // Walk a measured distance. During stance the foot's local displacement
     // exactly cancels the body's travel, even after changing scale or tempo.
     fn pose(self, time: f32, span: f32) -> Pose {
         let span = span.max(0.);
+        let (walk, air, jump_distance) = self.timing(span);
         let speed = self.stride / self.period;
         let hop = matches!(self.kind, Rabbit | Frog);
-        let jump_distance = if hop {
-            0.
-        } else {
-            (speed * self.air * 1.6).min(span * 0.48)
-        };
-        let walk = if hop {
-            (span / self.stride).ceil() * self.period
-        } else {
-            (span - jump_distance) / speed
-        };
-        let air = if hop { 0. } else { self.air };
         let rest = match self.kind {
             Panda => 2.3,
             Chicken => 1.55,

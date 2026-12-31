@@ -461,23 +461,19 @@ pub fn shutdown() {
 }
 
 /// Read existing geometry without borrowing the dock across a window call.
-pub fn pet_lane(screen: RectI) -> Option<RectI> {
+pub fn pet_lane() -> Option<(RectI, f32)> {
     HOST.with(|host| {
         let host = host.try_borrow().ok()?;
-        let bar = host.as_ref()?.bars.iter().find(|b| b.monitor.rect == screen)?;
+        let bar = host.as_ref()?.bars.iter().find(|b| b.monitor.primary)?;
         if bar.hiding.place() != Place::Out || bar.side.is_vertical() {
             return None;
         }
         let r = bar.dock()?;
-        Some(pet_bounds(screen, r, bar.part_on_screen(BarHit::Clock)))
+        Some((pet_bounds(r, bar.part_on_screen(BarHit::Clock)), bar.monitor.scale))
     })
 }
 
-fn pet_bounds(screen: RectI, mut r: RectI, clock: Option<RectI>) -> RectI {
-    if r.width() < screen.width() - 2 {
-        r.left = screen.left;
-        r.right = screen.right;
-    }
+fn pet_bounds(mut r: RectI, clock: Option<RectI>) -> RectI {
     if let Some(clock) = clock {
         // Keep to the longer uninterrupted stretch of the dock.
         if clock.left - r.left >= r.right - clock.right {
@@ -490,7 +486,7 @@ fn pet_bounds(screen: RectI, mut r: RectI, clock: Option<RectI>) -> RectI {
 }
 
 #[test]
-fn pet_bounds_include_space_beside_a_fitted_bar_but_stop_at_the_clock() {
+fn pet_bounds_stay_in_fitted_bar_and_stop_at_the_clock() {
     let screen = RectI {
         left: -1920,
         top: 0,
@@ -508,14 +504,15 @@ fn pet_bounds_include_space_beside_a_fitted_bar_but_stop_at_the_clock() {
         right: -530,
         ..bar
     };
-    let lane = pet_bounds(screen, bar, Some(clock));
-    assert_eq!((lane.left, lane.right), (screen.left, clock.left));
+    assert_eq!(pet_bounds(bar, None), bar);
+    let lane = pet_bounds(bar, Some(clock));
+    assert_eq!((lane.left, lane.right), (bar.left, clock.left));
     let full = RectI {
         left: screen.left,
         right: screen.right,
         ..bar
     };
-    assert_eq!(pet_bounds(screen, full, None), full);
+    assert_eq!(pet_bounds(full, None), full);
 }
 
 /// Whether our bar is replacing Windows' right now (not a preview).
