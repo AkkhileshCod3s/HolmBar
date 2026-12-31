@@ -896,7 +896,11 @@ impl App {
                 let max_body_h = (area.height() as f32 / scale * 0.65).max(180.0);
                 let (bw, bh, content_h) = popup::measure_layout(&self.dev.dwrite, &self.text, k, max_body_w, max_body_h);
                 next_max_scroll = (content_h - bh).max(0.0);
-                let extra = if self.cfg.current.island.eyes && matches!(k, PopupKind::Voice { .. }) && bw + crate::eyes::TIME <= screen_max_w {
+                let extra = if self.cfg.current.island.eyes
+                    && !self.cfg.current.island.time_on_taskbar()
+                    && matches!(k, PopupKind::Voice { .. })
+                    && bw + crate::eyes::TIME <= screen_max_w
+                {
                     crate::eyes::TIME
                 } else {
                     0.
@@ -1144,7 +1148,7 @@ impl App {
         let glow = slim_glow(live.as_ref().map(|l| l.color), self.cfg.current.music.tint);
         // Without a picture there is no colour of its own to take.
         self.follow_music_colour(live.as_ref().filter(|l| l.art.is_some()).map(|l| l.color));
-        let clock_on = self.cfg.current.music.clock;
+        let clock_on = self.cfg.current.music.clock && !self.cfg.current.island.time_on_taskbar();
         let clock_scale = self.cfg.current.island.clock_scale();
         let panels = &mut self.panels;
         let mut hits = Vec::new();
@@ -1177,7 +1181,17 @@ impl App {
                         ink.text = crate::eyes::color("white");
                         ink.subtext = crate::config::Rgba(195, 195, 195, 255);
                     }
-                    draw_idle(p, clock, &ink, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
+                    if cfg.time_on_taskbar() {
+                        if let Some(timer) = panels.iter().find_map(|p| p.countdown()) {
+                            let lane = RectF { x: clock.x - 54. - clock.w, ..clock };
+                            p.text(&timer, lane, &TextStyle { size: 11., color: ink.accent, align: crate::ui::painter::Align::Center, ..TextStyle::default() });
+                        }
+                        if let Some(ind) = dot.as_ref() {
+                            draw_indicator(p, ind, RectF { x: clock.x + clock.w - 21., w: 16., ..clock }, 11., ink.accent);
+                        }
+                    } else {
+                        draw_idle(p, clock, &ink, dot, panels.iter().find_map(|p| p.countdown()), clock_scale);
+                    }
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
@@ -1360,6 +1374,9 @@ impl App {
     /// minute: when idle, or beside the music (#57).
     fn shows_clock(&self) -> bool {
         let live = self.panels.iter().any(|p| p.live().is_some());
+        if self.cfg.current.island.time_on_taskbar() {
+            return self.size == SizeClass::Idle && self.panels.iter().any(|p| p.countdown().is_some());
+        }
         self.size == SizeClass::Idle
             || (self.size == SizeClass::Popup && self.popup_clock && self.popups.has_voice())
             || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music)
@@ -1957,7 +1974,7 @@ impl App {
     fn pet_timer(&mut self) {
         unsafe {
             if (self.cfg.current.island.pets || self.cfg.current.island.eyes) && !self.paused && !self.pets.fullscreen {
-                SetTimer(Some(self.hwnd()), TIMER_PETS, if self.cfg.current.island.eyes { 33 } else { 66 }, None);
+                SetTimer(Some(self.hwnd()), TIMER_PETS, if self.cfg.current.island.eyes { 15 } else { 66 }, None);
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_PETS);
                 self.pets.clear();
@@ -1974,8 +1991,16 @@ impl App {
         let idle = self.size == SizeClass::Idle;
         let voice = self.popups.has_voice()
             || (cfg.voice.enabled && matches!(crate::voice::status(), crate::voice::VoiceStatus::Listening | crate::voice::VoiceStatus::Processing));
-        let pets = cfg.island.pets
-            && self.pets.tick(&self.dev, &self.text, cfg.active_theme(), &cfg.island, self.monitor.rect, self.target_rect, self.monitor.scale, idle, voice);
+        // GetTickCount64 quantizes small frame deltas on some Windows systems.
+        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+        let now = START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64;
+        let pet_frame = cfg.island.pets && (!cfg.island.eyes || now.saturating_sub(self.eyes.pet_frame) >= 60);
+        let pets = if pet_frame {
+            self.eyes.pet_frame = now;
+            self.pets.tick(&self.dev, &self.text, cfg.active_theme(), &cfg.island, self.monitor.rect, self.target_rect, self.monitor.scale, idle, voice)
+        } else {
+            cfg.island.pets && self.pets.in_notch()
+        };
         let eyes = cfg.island.eyes && !voice;
         if !cfg.island.pets && !(idle && eyes) {
             self.visual.remove_pets();
@@ -1996,12 +2021,8 @@ impl App {
                 unsafe {
                     let _ = GetCursorPos(&mut pt);
                 }
-                let changed = self.eyes.update(
-                    Self::now_ms(),
-                    (pt.x - rect.left - rect.width() / 2) as f32 / scale,
-                    (pt.y - rect.top - rect.height() / 2) as f32 / scale,
-                );
-                if !changed && !pets && self.visual.has_pet_surface() {
+                let changed = self.eyes.update(now, (pt.x - rect.left - rect.width() / 2) as f32 / scale, (pt.y - rect.top - rect.height() / 2) as f32 / scale);
+                if !changed && !pet_frame && self.visual.has_pet_surface() {
                     return;
                 }
             }

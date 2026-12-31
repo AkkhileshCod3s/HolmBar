@@ -189,6 +189,9 @@ fn upper_pose(cfg: &IslandCfg, r: RectF, t: f32, i: usize) -> (f32, f32, Pose) {
 }
 
 impl Stage {
+    pub fn in_notch(&self) -> bool {
+        self.upper.iter().any(Option::is_some)
+    }
     pub fn clear(&mut self) {
         self.sprites = Default::default();
         self.upper = [None; 3];
@@ -306,7 +309,7 @@ impl Stage {
                 sprite.place(x, y);
             }
         }
-        self.upper.iter().any(Option::is_some)
+        self.in_notch()
     }
 }
 

@@ -385,7 +385,10 @@ fn run(job: Deferred) {
 
 /// Starts, changes or stops the taskbar to match `cfg.taskbar`.
 pub fn sync(cfg: &Config, dev: &RenderDevice, tx: &EventSender) {
-    run(Deferred::Sync(Box::new(cfg.clone()), dev.clone(), tx.clone()));
+    let mut effective = cfg.clone();
+    // Leave the user's dock preference intact when eyes are switched off.
+    effective.taskbar.clock |= cfg.island.time_on_taskbar();
+    run(Deferred::Sync(Box::new(effective), dev.clone(), tx.clone()));
 }
 
 fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &EventSender) {

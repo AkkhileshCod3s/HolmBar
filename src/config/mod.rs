@@ -109,6 +109,8 @@ pub enum SortBy {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct General {
+    /// Empty follows Windows until an explicit light/dark preference is saved.
+    pub panel_theme: String,
     pub start_with_windows: bool,
     /// Look for new versions on GitHub.
     pub updates: bool,
@@ -128,7 +130,16 @@ pub struct General {
 
 impl Default for General {
     fn default() -> Self {
-        Self { start_with_windows: true, updates: true, show_tray_icon: true, follow: FollowMode::Follow, fixed_monitor: None, language: crate::i18n::SYSTEM.to_string(), windows_accent: false }
+        Self {
+            panel_theme: String::new(),
+            start_with_windows: true,
+            updates: true,
+            show_tray_icon: true,
+            follow: FollowMode::Follow,
+            fixed_monitor: None,
+            language: crate::i18n::SYSTEM.to_string(),
+            windows_accent: false,
+        }
     }
 }
 
@@ -188,6 +199,9 @@ pub const CLOCK_SIZE_MIN: f32 = 100.0;
 pub const CLOCK_SIZE_MAX: f32 = 150.0;
 
 impl IslandCfg {
+    pub fn time_on_taskbar(&self) -> bool {
+        self.eyes && self.time_position == "off"
+    }
     /// Scale factor for the closed idle clock pill (`1.0..=1.5`).
     pub fn clock_scale(&self) -> f32 {
         self.clock_size.clamp(CLOCK_SIZE_MIN, CLOCK_SIZE_MAX) / 100.0

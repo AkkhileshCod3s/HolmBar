@@ -18,6 +18,8 @@ pub fn clock(r: RectF, left: bool) -> RectF {
     let w = (r.w / 2. - 27.).max(0.);
     RectF { x: if left { r.x } else { r.x + r.w - w }, w, ..r }
 }
+/// Room for a running countdown and a notification on opposite sides.
+pub const NO_CLOCK_WIDTH: f32 = 156.;
 pub const TIME: f32 = 78.;
 pub fn popup(r: RectF, left: bool) -> (RectF, RectF) {
     (RectF { x: r.x + if left { TIME } else { 0. }, w: r.w - TIME, ..r }, RectF { x: if left { r.x } else { r.x + r.w - TIME }, w: TIME, ..r })
@@ -29,6 +31,7 @@ pub struct Eyes {
     lid: f32,
     next: u64,
     last: u64,
+    pub pet_frame: u64,
 }
 impl Eyes {
     pub fn update(&mut self, now: u64, dx: f32, dy: f32) -> bool {
@@ -37,13 +40,14 @@ impl Eyes {
         if self.next == 0 || now >= self.next + 180 {
             self.next = now + 2300 + (now.wrapping_mul(2654435761) % 4100);
         }
-        let lid = ((now.saturating_sub(self.next) as f32 - 90.).abs() / 90.).min(1.);
-        let factor = 1. - (-(dt as f32) / 85.).exp();
-        let dist = dx.hypot(dy).max(340.);
+        let t = ((now.saturating_sub(self.next) as f32 - 90.).abs() / 90.).min(1.);
+        let lid = t * t * (3. - 2. * t);
+        let factor = 1. - (-(dt as f32) / 48.).exp();
+        let dist = dx.hypot(dy).hypot(240.);
         let mut changed = dt > 100 || self.lid != lid;
         self.lid = lid;
         for (v, target) in [(&mut self.x, dx / dist * 6.), (&mut self.y, dy / dist * 3.)] {
-            if (*v - target).abs() > 0.06 {
+            if (*v - target).abs() > 0.008 {
                 *v += (target - *v) * factor;
                 changed = true;
             }
@@ -79,4 +83,24 @@ fn eyes_keep_clock_and_pet_lanes_clear() {
         assert!(clock(inner, false).x >= r.w / 2. + 27.);
         assert!(clock(inner, false).w >= 82.);
     }
+}
+
+#[test]
+fn clock_off_is_conditional_and_gaze_settles() {
+    let mut cfg = crate::config::IslandCfg::default();
+    cfg.time_position = "off".into();
+    assert!(!cfg.time_on_taskbar());
+    cfg.eyes = true;
+    assert!(cfg.time_on_taskbar());
+    let off = crate::layout::island_size_dip(&cfg, crate::layout::SizeClass::Idle);
+    cfg.time_position = "right".into();
+    assert!(crate::layout::island_size_dip(&cfg, crate::layout::SizeClass::Idle).0 > off.0);
+    let mut eyes = Eyes::default();
+    eyes.update(1000, 0., 0.);
+    for n in 1..=40 {
+        let last = eyes.x;
+        eyes.update(1000 + 16 * n, 900., 0.);
+        assert!(eyes.x >= last && eyes.x <= 6.);
+    }
+    assert!(!eyes.update(1656, 900., 0.));
 }
