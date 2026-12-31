@@ -113,7 +113,7 @@ Choose a provider under **Settings → AI providers**, enter its model name and 
 
 HolmBar supports OpenAI, Anthropic, Google Gemini, OpenRouter, Groq, DeepSeek, Mistral, Ollama and custom OpenAI-compatible endpoints. For local chat, start Ollama and choose an installed model. Hosted providers may charge for use.
 
-Keys are encrypted for your Windows account. **Remove** deletes a saved key locally. Revoke exposed credentials with the provider. Chat messages and recognised questions can contain private chnaginformation, so check which provider is selected before sending them.
+Keys are encrypted for your Windows account. **Remove** deletes a saved key locally. Revoke exposed credentials with the provider. Chat messages and recognised questions can contain private information, so check which provider is selected before sending them.
 
 ## The dock
 
