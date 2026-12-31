@@ -72,6 +72,7 @@ enum Family {
 /// language): the language's locale picks the glyphs DirectWrite falls back to.
 #[derive(Default)]
 pub struct TextCache {
+    mascot: RefCell<Option<(bool, ID2D1Bitmap1)>>,
     formats: RefCell<HashMap<(u32, u16, Family, Align, bool, Lang, bool), IDWriteTextFormat>>,
 }
 
@@ -509,56 +510,26 @@ impl Painter<'_> {
         }
     }
 
-    fn round_rect_gradient(&mut self, r: RectF, radius: f32, a: Rgba, b: Rgba, from: Vector2, to: Vector2) {
-        let stop = |position: f32, c: Rgba| D2D1_GRADIENT_STOP { position, color: d2d_color(c) };
-        let rt: &ID2D1RenderTarget = &self.ctx;
-        unsafe {
-            let Ok(stops) = rt.CreateGradientStopCollection(&[stop(0.0, a), stop(1.0, b)], D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP) else { return };
-            let props = D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: from, endPoint: to };
-            if let Ok(brush) = self.ctx.CreateLinearGradientBrush(&props, None, &stops) {
-                let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: radius, radiusY: radius };
-                self.ctx.FillRoundedRectangle(&rr, &brush);
+    /// Cache the sign-appropriate version on the window's rendering device.
+    pub fn holmbar_logo(&mut self, r: RectF) {
+        let light = crate::settings::widgets::light();
+        let mut cache = self.cache.mascot.borrow_mut();
+        if cache.as_ref().is_none_or(|(mode, _)| *mode != light) {
+            let bytes: &[u8] = if light {
+                include_bytes!("../../package/store/Assets/Square44x44Logo.targetsize-256_altform-lightunplated.png")
+            } else {
+                include_bytes!("../../package/store/Assets/Square44x44Logo.targetsize-256_altform-unplated.png")
+            };
+            if let Ok((w, h, pixels)) = crate::render::image::decode_pixels(bytes, 128)
+                && let Ok(bitmap) = crate::render::image::upload_to_context(&self.ctx, w, h, &pixels)
+            {
+                *cache = Some((light, bitmap));
             }
         }
-    }
-
-    /// Holmbar's logo (matches docs/brand/logo.svg): deep teal tile, two sand
-    /// bars, and the floating amber-to-coral pill.
-    pub fn holmbar_logo(&mut self, r: RectF) {
-        let s = r.w.min(r.h);
-        let x0 = r.x + (r.w - s) / 2.0;
-        let y0 = r.y + (r.h - s) / 2.0;
-        let at = |x: f32, y: f32, w: f32, h: f32| RectF { x: x0 + x / 1024.0 * s, y: y0 + y / 1024.0 * s, w: w / 1024.0 * s, h: h / 1024.0 * s };
-        let tile = at(0.0, 0.0, 1024.0, 1024.0);
-        let sand = Rgba(0xF5, 0xEB, 0xD6, 0xFF);
-        let bar_r = 71.7 / 1024.0 * s;
-
-        self.round_rect_gradient(
-            tile,
-            225.0 / 1024.0 * s,
-            Rgba(0x16, 0x5E, 0x59, 0xFF),
-            Rgba(0x06, 0x1D, 0x1C, 0xFF),
-            Vector2 { x: tile.x, y: tile.y },
-            Vector2 { x: tile.x + tile.w, y: tile.y + tile.h },
-        );
-        self.glow(x0 + 0.5 * s, y0 + 0.49 * s, 0.24 * s, Rgba(0xFF, 0xB8, 0x4D, 0x42));
-        self.round_rect(at(245.8, 225.3, 143.4, 573.4), bar_r, sand);
-        self.round_rect(at(634.9, 225.3, 143.4, 573.4), bar_r, sand);
-
-        let pill = at(419.8, 445.4, 184.3, 112.6);
-        self.round_rect_gradient(
-            pill,
-            56.3 / 1024.0 * s,
-            Rgba(0xFF, 0xB8, 0x4D, 0xFF),
-            Rgba(0xFF, 0x74, 0x47, 0xFF),
-            Vector2 { x: pill.x, y: pill.y },
-            Vector2 { x: pill.x + pill.w, y: pill.y },
-        );
-        if s >= 24.0 {
-            let line = Rgba(0xF5, 0xEB, 0xD6, 0x73);
-            let lr = 10.2 / 1024.0 * s;
-            self.round_rect(at(440.3, 655.4, 143.4, 20.5), lr, line);
-            self.round_rect(at(471.0, 716.8, 81.9, 20.5), lr, line);
+        let bmp = cache.as_ref().map(|(_, bmp)| bmp.clone());
+        drop(cache);
+        if let Some(bmp) = bmp {
+            self.scaled_image(&bmp, r);
         }
     }
 
@@ -676,7 +647,13 @@ pub mod shot {
 
     /// Draws `w` by `h` DIP.
     pub fn take(name: &str, w: u32, h: u32, f: impl FnOnce(&mut Painter)) {
+        // Match the UI thread for WIC decoding of embedded panel artwork.
+        use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
+        let initialized = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() };
         keep(name, w, h, Rgba(0x26, 0x2A, 0x2E, 0xFF), f);
+        if initialized {
+            unsafe { CoUninitialize() }
+        }
     }
 
     /// The same without a background: for the README's pictures, which

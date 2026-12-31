@@ -14,13 +14,13 @@ pub fn light() -> bool {
     LIGHT.get()
 }
 pub fn faint(a: u8) -> Rgba {
-    if light() { Rgba(24, 32, 44, a) } else { Rgba(246, 248, 251, a) }
+    if light() { Rgba(0, 0, 0, a) } else { Rgba(255, 255, 255, a) }
 }
 pub fn accent() -> Rgba {
-    if light() { Rgba(0, 92, 166, 255) } else { Rgba(119, 202, 255, 255) }
+    faint(255)
 }
 pub fn on_accent() -> Rgba {
-    if light() { WHITE } else { Rgba(10, 28, 42, 255) }
+    if light() { WHITE } else { Rgba(0, 0, 0, 255) }
 }
 
 /// How a control looks: as it is, under the pointer, or pressed.
@@ -73,8 +73,8 @@ pub fn lit(a: u8, look: Look) -> Rgba {
 
 /// A settings card: a lighter layer over the window with a fine darker edge.
 pub fn card(p: &mut Painter, r: RectF) {
-    p.round_rect(r, R_CARD, if light() { WHITE } else { Rgba(46, 48, 53, 255) });
-    p.round_rect_stroke(r, R_CARD, 1.0, faint(20));
+    p.round_rect(r, R_CARD, if light() { WHITE } else { Rgba(0, 0, 0, 255) });
+    p.round_rect_stroke(r, R_CARD, 1.0, faint(42));
 }
 
 /// A card under the pointer, over its usual layer. Pressed looks the same:
@@ -155,7 +155,7 @@ pub fn switch_at(p: &mut Painter, right: f32, cy: f32, on: f32, look: Look) -> R
         p.round_rect_stroke(t, r, 1.0, fade(faint(if look == Look::Idle { 0x9E } else { 0xC5 }), 1.0 - on));
     }
     if on > 0.0 {
-        let accent = p.theme.accent;
+        let accent = accent();
         let fill = match look {
             Look::Idle => accent,
             Look::Hover => blend(accent, WHITE, 0.1),
@@ -249,7 +249,7 @@ fn raised(p: &mut Painter, s: RectF, look: Look) {
     };
     p.round_rect(s, R_INNER, faint(fill));
     let bar = RectF { x: s.x + (s.w - SEG_BAR_W) / 2.0, y: s.y + s.h - SEG_BAR_H - 1.0, w: SEG_BAR_W, h: SEG_BAR_H };
-    p.round_rect(bar, SEG_BAR_H / 2.0, p.theme.accent);
+    p.round_rect(bar, SEG_BAR_H / 2.0, accent());
 }
 
 /// The accent bar under a chosen segment.
@@ -263,7 +263,7 @@ const THUMB_R: f32 = 10.0;
 
 /// A slider along `track` at `frac` (0..=1).
 pub fn slider(p: &mut Painter, track: RectF, frac: f32, look: Look) {
-    let accent = p.theme.accent;
+    let accent = accent();
     let cy = track.y + track.h / 2.0;
     let bar = RectF { x: track.x, y: cy - 2.0, w: track.w, h: 4.0 };
     p.round_rect(bar, 2.0, faint(0x60));
@@ -301,20 +301,16 @@ pub fn button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> Re
     b
 }
 
-/// The colour of the user's own entries, so they stand apart from the
-/// built-in ones in the accent colour.
-pub const OWN: Rgba = Rgba(0x8A, 0x6C, 0xF0, 0xFF);
-
 /// A choice among many, as a chip of a grid: `name`, and under it `sub`
 /// if any; the chosen one is in the accent colour with a check mark.
 pub fn chip(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&str>, on: bool) {
-    chip_as(p, ptr, r, name, sub, on.then_some(p.theme.accent), on)
+    chip_as(p, ptr, r, name, sub, on.then_some(accent()), on)
 }
 
-/// The user's own entry: marked in its own colour, without a check mark
+/// The user's own entry: marked with a softer outline, without a check mark
 /// (the × beside it takes it away).
 pub fn own_chip(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&str>) {
-    chip_as(p, ptr, r, name, sub, Some(OWN), false)
+    chip_as(p, ptr, r, name, sub, Some(faint(0xAA)), false)
 }
 
 fn chip_as(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&str>, tone: Option<Rgba>, tick: bool) {

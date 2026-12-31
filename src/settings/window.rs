@@ -223,6 +223,7 @@ pub fn refresh() {
 pub fn reread() {
     if let Some(w) = state(HWND(OPEN.get() as *mut _)) {
         w.view.cfg = read_config();
+        glass(w.hwnd, &w.view.cfg.general.panel_theme);
         w.retitle();
         w.redraw();
     }
@@ -270,8 +271,8 @@ fn create(dev: &RenderDevice) -> Result<()> {
         )?;
         let scale = GetDpiForWindow(hwnd) as f32 / 96.0;
         let _ = SetWindowPos(hwnd, None, 0, 0, (START_W * scale) as i32, (START_H * scale) as i32, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
-        glass(hwnd);
         let win = Win::new(hwnd, dev.clone(), scale)?;
+        glass(hwnd, &win.view.cfg.general.panel_theme);
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
@@ -293,21 +294,20 @@ pub fn raise(h: HWND) {
     }
 }
 
-/// The title bar and its title: Windows' own, so the Mica behind the window
-/// runs up through it as in Windows' Settings.
-const CAPTION: u32 = 0xFFFF_FFFF;
-const CAPTION_TEXT: u32 = 0xFFFF_FFFF;
-
-/// Follow the Windows app theme for both Settings and setup.
-pub fn glass(hwnd: HWND) {
+/// The saved choice also applies to the separate uninstaller process.
+pub fn glass(hwnd: HWND, preference: &str) {
     use windows::UI::ViewManagement::{UIColorType, UISettings};
-    let light = UISettings::new().and_then(|ui| ui.GetColorValue(UIColorType::Background)).is_ok_and(|c| c.G > 128);
+    let light = match preference {
+        "light" => true,
+        "dark" => false,
+        _ => UISettings::new().and_then(|ui| ui.GetColorValue(UIColorType::Background)).is_ok_and(|c| c.G > 128),
+    };
     widgets::LIGHT.set(light);
     unsafe {
         let dark = BOOL((!light) as i32);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&dark as *const BOOL).cast(), size_of::<BOOL>() as u32);
         // Older Windows 11 builds ignore these and keep the dark title bar.
-        for (attr, color) in [(DWMWA_CAPTION_COLOR, if light { 0xf8f6f4 } else { CAPTION }), (DWMWA_TEXT_COLOR, if light { 0x201810 } else { CAPTION_TEXT })] {
+        for (attr, color) in [(DWMWA_CAPTION_COLOR, if light { 0xffffffu32 } else { 0 }), (DWMWA_TEXT_COLOR, if light { 0 } else { 0xffffffu32 })] {
             let _ = DwmSetWindowAttribute(hwnd, attr, (&color as *const u32).cast(), size_of::<u32>() as u32);
         }
         let kind = DWMSBT_MAINWINDOW;
@@ -390,7 +390,7 @@ impl Win {
         match msg {
             WM_SIZE => self.layout(),
             windows::Win32::UI::WindowsAndMessaging::WM_SETTINGCHANGE => {
-                glass(self.hwnd);
+                glass(self.hwnd, &self.view.cfg.general.panel_theme);
                 self.redraw();
             }
             WM_DPICHANGED => {
@@ -979,6 +979,9 @@ impl Win {
                     self.retitle();
                 }
                 self.view.cfg = c;
+                if table == "general" {
+                    glass(self.hwnd, &self.view.cfg.general.panel_theme);
+                }
             }
             Err(_) => {
                 if table == "voice" {
@@ -994,7 +997,7 @@ impl View {
     fn draw(&mut self, p: &mut Painter, hits: &mut Vec<(RectF, Hit)>) {
         let (w, h) = self.size;
         background(p, w, h);
-        p.round_rect(RectF { x: 0., y: 0., w: SIDEBAR_W, h }, 0., faint(7));
+
         p.round_rect(RectF { x: SIDEBAR_W, y: 0., w: 1., h }, 0., faint(18));
         self.draw_sidebar(p, hits);
         self.draw_page(p, RectF { x: SIDEBAR_W, y: 0.0, w: w - SIDEBAR_W, h }, hits);
@@ -1096,7 +1099,14 @@ impl View {
         let theme = self.cfg.active_theme();
         let isl = &self.cfg.island;
         let fill = Rgba(theme.tint.0, theme.tint.1, theme.tint.2, theme.tint.3.max(0xC0));
-        let cw = isl.collapsed_w.min(r.w / 2.0 - 40.0);
+        let cw = (if isl.time_on_taskbar() {
+            crate::eyes::NO_CLOCK_WIDTH
+        } else if isl.eyes {
+            220.
+        } else {
+            isl.collapsed_w
+        })
+        .min(r.w / 2.0 - 40.0);
         let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y: r.y + r.h / 2.0 - isl.collapsed_h / 2.0, w: cw, h: isl.collapsed_h };
         p.round_rect(closed, isl.radius_collapsed.min(closed.h / 2.0), fill);
         if isl.eyes {
@@ -1104,11 +1114,13 @@ impl View {
             let mut eyes = crate::eyes::Eyes::default();
             eyes.update(150, 0., 0.);
             eyes.draw(p, closed, crate::eyes::color(&isl.eye_color));
-            p.text(
-                "10:08",
-                crate::eyes::clock(closed, isl.time_position == "left"),
-                &TextStyle { size: 12., weight: 600, color: WHITE, align: Align::Center, ..Default::default() },
-            );
+            if !isl.time_on_taskbar() {
+                p.text(
+                    "10:08",
+                    crate::eyes::clock(closed, isl.time_position == "left"),
+                    &TextStyle { size: 12., weight: 600, color: WHITE, align: Align::Center, ..Default::default() },
+                );
+            }
         } else {
             p.circle(closed.x + closed.w - 18.0, closed.y + closed.h / 2.0, 3.5, theme.accent);
         }
@@ -1189,7 +1201,12 @@ impl View {
             }
             Control::Choice { table, key, options, get } => {
                 let names = labels(options);
-                let cur = get(&self.cfg);
+                // An unset preference follows Windows until the user makes a choice.
+                let cur = match (*key, get(&self.cfg)) {
+                    ("panel_theme", "") if widgets::light() => "light",
+                    ("panel_theme", "") => "dark",
+                    (_, value) => value,
+                };
                 let chosen = options.iter().position(|(v, _)| *v == cur);
                 let x = right - widgets::segments_width(p, &names);
                 let segs = widgets::segments(p, &self.ptr, x, cy, &names, chosen);
@@ -1298,7 +1315,7 @@ impl View {
             let look = self.ptr.look(tile);
             p.round_rect(tile, 10., lit(if on { 0x25 } else { 0x0B }, look));
             if on {
-                p.round_rect_stroke(tile, 10., 1.6, p.theme.accent);
+                p.round_rect_stroke(tile, 10., 1.6, widgets::accent());
             }
             b.preview(p, mid, tile.y + 50., color(cfg), t + i as f32 * 0.47);
             p.text(
@@ -1341,7 +1358,7 @@ impl View {
             let look = self.ptr.look(card);
             let ring = RectF { x: card.x - 3.5, y: card.y - 3.5, w: card.w + 7.0, h: card.h + 7.0 };
             if *name == self.cfg.theme {
-                p.round_rect_stroke(ring, R_CARD + 2.0, 2.0, p.theme.accent);
+                p.round_rect_stroke(ring, R_CARD + 2.0, 2.0, widgets::accent());
             } else if look != Look::Idle {
                 p.round_rect_stroke(ring, R_CARD + 2.0, 1.5, lit(0x40, look));
             }
@@ -1410,7 +1427,7 @@ impl View {
 /// A tiny island as the logo, the app's name and "Settings".
 /// A sidebar line, as Windows' navigation draws it: lit under the pointer;
 /// when chosen, on a lighter layer with a short accent bar at its start.
-fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, colour: Rgba, glyph: char, name: &str) {
+fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, _colour: Rgba, glyph: char, name: &str) {
     let fill = match (on, look) {
         (true, Look::Pressed) | (false, Look::Hover) => 0x0A,
         (true, _) => 0x0F,
@@ -1422,20 +1439,9 @@ fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, colour: Rgba, glyph
     }
     if on {
         let bar = RectF { x: r.x, y: r.y + (r.h - NAV_BAR_H) / 2.0, w: NAV_BAR_W, h: NAV_BAR_H };
-        p.round_rect(bar, NAV_BAR_W / 2.0, p.theme.accent);
+        p.round_rect(bar, NAV_BAR_W / 2.0, widgets::accent());
     }
-    p.icon(
-        glyph,
-        RectF { x: r.x + 14.0, w: NAV_ICON, ..r },
-        NAV_ICON,
-        if on {
-            p.theme.accent
-        } else if widgets::light() {
-            faint(190)
-        } else {
-            colour
-        },
-    );
+    p.icon(glyph, RectF { x: r.x + 14., w: NAV_ICON, ..r }, NAV_ICON, faint(if on { 255 } else { 195 }));
     let st = TextStyle { size: 14.0, color: faint(255), ..TextStyle::default() };
     p.text(name, RectF { x: r.x + 44.0, w: r.w - 50.0, ..r }, &st);
 }
@@ -1534,7 +1540,7 @@ fn labels(options: &[(&'static str, &'static str)]) -> Vec<&'static str> {
 }
 
 pub fn background(p: &mut Painter, w: f32, h: f32) {
-    p.round_rect(RectF { x: 0., y: 0., w, h }, 0., if widgets::light() { Rgba(244, 246, 248, 255) } else { Rgba(31, 33, 37, 255) });
+    p.round_rect(RectF { x: 0., y: 0., w, h }, 0., widgets::on_accent());
 }
 
 fn draw_data(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
@@ -1672,6 +1678,23 @@ mod tests {
         let mut hits = Vec::new();
         crate::ui::painter::shot::take(name, W as u32, H as u32, |p| v.draw(p, &mut hits));
         hits
+    }
+
+    #[test]
+    fn mascot_panels() {
+        for (light, name) in [(true, "appearance-white"), (false, "appearance-black")] {
+            widgets::LIGHT.set(light);
+            let mut page = view("Appearance", Pointer::default());
+            page.cfg.island.eyes = true;
+            if !light {
+                page.cfg.island.time_position = "off".into();
+            }
+            page.cfg.general.panel_theme = if light { "light" } else { "dark" }.into();
+            let hits = drawn(name, &mut page);
+            assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Choice("island", "time_position", "off"))));
+            assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Choice("general", "panel_theme", "dark"))));
+        }
+        widgets::LIGHT.set(false);
     }
 
     #[test]

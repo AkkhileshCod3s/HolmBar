@@ -6,14 +6,10 @@
 use super::widgets::{self, INSET, Pointer, R_CONTROL, faint};
 use crate::ai::chat::keys::{self, CUSTOM, KeyEntry};
 use crate::ai::chat::providers::{self, OLLAMA, Provider};
-use crate::config::Rgba;
 use crate::i18n::tr;
 use crate::layout::RectF;
 use crate::ui::painter::{Align, Painter, TextStyle};
 use crate::ui::textbox::TextBox;
-
-const GOOD: Rgba = Rgba(0x5E, 0xD6, 0x7E, 0xFF);
-const TROUBLE: Rgba = Rgba(0xFF, 0xC4, 0x4D, 0xFF);
 
 /// From the row's top to the first provider, and the parts of a form.
 const TOP: f32 = 58.0;
@@ -362,7 +358,7 @@ pub fn draw(p: &mut Painter, ptr: &Pointer, r: RectF, forms: &mut [Form], hits: 
         hits.push((off, AiHit::Remove(i)));
         if let Some(said) = f.status {
             let good = said == SAVED || said == REMOVED;
-            let st = TextStyle { size: 12.0, color: if good { GOOD } else { TROUBLE }, ..TextStyle::default() };
+            let st = TextStyle { size: 12.0, weight: if good { 400 } else { 600 }, color: faint(255), ..TextStyle::default() };
             let sx = off.x + off.w + 12.0;
             p.text(tr(said), RectF { x: sx, y: y + 5.0, w: (x0 + w - sx).max(0.0), h: BUTTON_H - 10.0 }, &st);
         }

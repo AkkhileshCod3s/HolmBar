@@ -152,6 +152,14 @@ fn run(page: Page) -> Result<()> {
     Ok(())
 }
 
+fn panel_preference(page: &Page) -> String {
+    let dir = match page {
+        Page::Install { dir, .. } | Page::Remove { dir, .. } => dir,
+        _ => return if widgets::light() { "light" } else { "dark" }.into(),
+    };
+    std::fs::read_to_string(dir.join("data/config.toml")).ok().and_then(|s| crate::config::parse(&s).ok()).map(|c| c.general.panel_theme).unwrap_or_default()
+}
+
 fn create(page: Page) -> Result<HWND> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
@@ -171,7 +179,7 @@ fn create(page: Page) -> Result<HWND> {
         let hwnd = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP, CLASS, &title, STYLE, CW_USEDEFAULT, CW_USEDEFAULT, W as i32, H as i32, None, None, Some(instance.into()), None)?;
         let dpi = GetDpiForWindow(hwnd);
         centre(hwnd, dpi);
-        glass(hwnd);
+        glass(hwnd, &panel_preference(&page));
         let win = Win::new(hwnd, page, dpi as f32 / 96.0)?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
@@ -263,7 +271,7 @@ impl Win {
         match msg {
             WM_SIZE => self.layout(),
             windows::Win32::UI::WindowsAndMessaging::WM_SETTINGCHANGE => {
-                glass(self.hwnd);
+                glass(self.hwnd, &panel_preference(&self.page));
                 self.redraw();
             }
             WM_DPICHANGED => {
@@ -422,7 +430,7 @@ fn draw(p: &mut Painter, page: &Page, hits: &mut Vec<(RectF, Hit)>) {
         // At least as wide as before; wider when its word needs it.
         let w = (p.text_width(label, &st).ceil() + 40.0).max(116.0);
         let b = RectF { x: W - PAD - w, y: H - 60.0, w, h: 36.0 };
-        let accent = p.theme.accent;
+        let accent = widgets::accent();
         p.round_rect(b, 6.0, accent);
         p.text(label, b, &st);
         hits.push((b, Hit::Main));
@@ -507,6 +515,9 @@ mod tests {
     fn each_page_offers_what_can_be_done() {
         let dir = PathBuf::from(r"C:\Users\You\AppData\Local\Programs\Holmbar");
         assert_eq!(hits("setup-install", &Page::Install { dir: dir.clone(), notifications: true }), [Hit::Folder, Hit::Switch, Hit::Main]);
+        widgets::LIGHT.set(true);
+        assert_eq!(hits("remove-white", &Page::remove(dir.clone())), [Hit::Switch, Hit::Main]);
+        widgets::LIGHT.set(false);
         assert_eq!(hits("setup-remove", &Page::remove(dir)), [Hit::Switch, Hit::Main]);
         assert_eq!(hits("setup-busy", &Page::Busy("Installing…")), []);
         assert_eq!(hits("setup-done", &installed_page(Ok(Some(Outcome::Declined)))), [Hit::Main]);

@@ -109,7 +109,7 @@ pub fn draw(p: &mut Painter, ptr: &Pointer, r: RectF, chosen: usize, hits: &mut 
     let paste = widgets::button(p, ptr, open.x + open.w + 10.0, by, tr("Paste link"));
     hits.push((paste, CalHit::Paste));
     let (said, colour) = words(&feeds::check());
-    let st = TextStyle { size: 12.0, weight: if colour.is_some() { 600 } else { 400 }, color: colour.unwrap_or(faint(0x88)), ..TextStyle::default() };
+    let st = TextStyle { size: 12.0, weight: if colour.is_some() { 600 } else { 400 }, color: faint(if colour.is_some() { 255 } else { 0x88 }), ..TextStyle::default() };
     p.text(&said, RectF { x: x0, y: by + 40.0, w: r.w - 36.0, h: LINE_H }, &st);
     let mut fy = r.y + ABOVE_LIST;
     for (i, f) in feeds::feeds().iter().enumerate() {

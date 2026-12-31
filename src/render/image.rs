@@ -176,6 +176,12 @@ pub fn save_cut(bytes: &[u8], to: (u32, u32), file: &std::path::Path) -> Result<
 pub(crate) fn upload_pbgra(dev: &RenderDevice, w: u32, h: u32, px: &[u8]) -> Result<ID2D1Bitmap1> {
     unsafe {
         let ctx = dev.d2d.CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE)?;
+        upload_to_context(&ctx, w, h, px)
+    }
+}
+
+pub(crate) fn upload_to_context(ctx: &windows::Win32::Graphics::Direct2D::ID2D1DeviceContext, w: u32, h: u32, px: &[u8]) -> Result<ID2D1Bitmap1> {
+    unsafe {
         let props = D2D1_BITMAP_PROPERTIES1 {
             pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED },
             dpiX: 96.0,

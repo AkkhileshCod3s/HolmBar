@@ -220,6 +220,20 @@ pub fn pages() -> Vec<Page> {
             subtitle: k!("Theme, shape and size of the island"),
             colour: Rgba(0xC9, 0x4F, 0xE0, 0xFF),
             rows: vec![
+                row(
+                    "Settings theme",
+                    "Also used for uninstall",
+                    Control::Choice {
+                        table: "general",
+                        key: "panel_theme",
+                        options: &[("light", "White"), ("dark", "Black")],
+                        get: |c| match c.general.panel_theme.as_str() {
+                            "light" => "light",
+                            "dark" => "dark",
+                            _ => "",
+                        },
+                    },
+                ),
                 row("Notch eyes", "Follow the pointer while the notch is idle.", toggle("island", "eyes", |c| c.island.eyes)),
                 row(
                     "Eye color",
@@ -233,12 +247,16 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(
                     "Time position",
-                    "When eyes are visible",
+                    "Off moves the clock to the taskbar.",
                     Control::Choice {
                         table: "island",
                         key: "time_position",
-                        options: &[("left", "Left"), ("right", "Right")],
-                        get: |c| if c.island.time_position == "left" { "left" } else { "right" },
+                        options: &[("left", "Left"), ("right", "Right"), ("off", "Off")],
+                        get: |c| match c.island.time_position.as_str() {
+                            "left" => "left",
+                            "off" => "off",
+                            _ => "right",
+                        },
                     },
                 ),
                 row(k!("Theme"), k!("Colours of the island"), Control::Themes),
@@ -801,7 +819,7 @@ mod tests {
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..9, 9..12, 12..13]);
         // Eyes, theme, sizes and corners keep their own groups.
-        assert_eq!(cards_of("Appearance"), [0..3, 3..4, 4..8, 8..13, 13..16]);
+        assert_eq!(cards_of("Appearance"), [0..4, 4..5, 5..9, 9..14, 14..17]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2]);
