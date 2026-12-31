@@ -8,9 +8,9 @@ HolmBar puts a small, expandable notch at the edge of your desktop. Hover to con
 
 **[Windows x64 releases](https://github.com/AkkhileshCod3s/Holmbar/releases/latest)** · [Setup](#get-started) · [Screenshots](#inside-the-notch) · [Voice](#hey-eva-and-dictation) · [Shortcuts](#shortcuts) · [Build](#build-from-source)
 
-![HolmBar demonstration with music, a calendar, the file shelf and dock](docs/pictures/film.webp)
+<!-- ![HolmBar demonstration with music, a calendar, the file shelf and dock](docs/pictures/film.webp) -->
 
-*The screenshots and demo use HolmBar’s Windows renderer with sample content. This guide describes the source tree. Published releases may differ.*
+*The screenshots use HolmBar’s Windows renderer with sample content. This guide describes the source tree. Published releases may differ.*
 
 ## Get started
 
@@ -45,14 +45,13 @@ In **Settings → Appearance**, choose **White** or **Black** for Settings and u
 | Everyday controls | Workspace tools |
 | --- | --- |
 | **Music**<br>Seek, change volume and follow synced lyrics while a track plays.<br>![Music](docs/pictures/music.png) | **Search**<br>Find apps, files and Windows settings or reopen a recent result.<br>![Search](docs/pictures/search.png) |
-| **AI**<br>Chat with your chosen model or open an AI service in your browser.<br>![AI](docs/pictures/ai.png) | **Calendar**<br>Browse events, switch months and schedule reminders in everyday language.<br>![Calendar](docs/pictures/calendar.png) |
+| **AI**<br>Chat with your chosen model or open an AI service in your browser.<br>![AI conversation](docs/pictures/ai-chat.png) | **Calendar**<br>Browse events, switch months and schedule reminders in everyday language.<br>![Calendar](docs/pictures/calendar.png) |
 | **Notes**<br>Jot down an idea. HolmBar saves edits automatically.<br>![Notes](docs/pictures/notes.png) | **File shelf**<br>Stage files for another window, then drag them out to copy or move them.<br>![File shelf](docs/pictures/shelf.png) |
 | **Widgets**<br>Check local weather, inspect drives or start a countdown.<br>![Widgets](docs/pictures/widgets.png) | **Wallpapers**<br>Explore curated collections or enable a new background each day.<br>![Wallpapers](docs/pictures/wallpapers.png) |
 | **Tools**<br>Capture a window or region and convert files locally.<br>![Tools](docs/pictures/tools.png) | **Task Manager**<br>Review resource use and end a process when necessary.<br>![Task Manager](docs/pictures/taskmgr.png) |
 | **Screen time**<br>Compare today’s app usage with the past seven days.<br>![Screen time](docs/pictures/screentime.png) | **Clipboard**<br>Search, pin, paste or drag recent clipboard items.<br>![Clipboard](docs/pictures/clipboard.png) |
 | **Notifications**<br>Open an app from an alert, swipe to dismiss or mute a source.<br>![Notifications](docs/pictures/notifications.png) | **Quick Controls**<br>Adjust brightness, sound, Wi-Fi, Bluetooth and night light.<br>![Quick Controls](docs/pictures/controls.png) |
-
-**Todo** recognises dates in tasks like “pay rent Friday”. Overdue tasks appear in red and finished items collapse into a completed list.
+| **AI shortcuts**<br>Launch a service in your browser or choose Chat to stay in the notch.<br>![AI shortcuts](docs/pictures/ai.png) | **Todo**<br>Type “pay rent Friday” to set a due date. Overdue tasks appear in red and completed items collapse into a list.<br>![Todo list](docs/pictures/todo.png) |
 
 ### Shortcuts
 
@@ -118,7 +117,7 @@ Keys are encrypted for your Windows account. **Remove** deletes a saved key loca
 
 ## The dock
 
-![Dock with pinned and running apps](docs/pictures/dock.png)
+![Dock with a magnified music app, running apps, system indicators and clock](docs/pictures/dock.png)
 
 Turn on **Settings → Taskbar** to replace the Windows taskbar. Choose the edge, monitors, fitted or full width, floating or attached shape, icon size, zoom and automatic hiding. Show tray icons, network speed, battery, microphone, language, clock and unread badges where you need them.
 
