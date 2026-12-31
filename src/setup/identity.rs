@@ -32,7 +32,7 @@ const CERTIFICATE: &[u8] = include_bytes!("../../package/holmbar.cer");
 /// As in package\content\AppxManifest.xml.
 const NAME: &str = "Holmbar.Personal";
 const PUBLISHER: &str = "CN=Holmbar Dev";
-const VERSION: (u16, u16, u16, u16) = (1, 0, 3, 0);
+const VERSION: (u16, u16, u16, u16) = (1, 0, 4, 0);
 /// Part of the certificate's subject.
 const SUBJECT: PCWSTR = w!("Holmbar Dev");
 
