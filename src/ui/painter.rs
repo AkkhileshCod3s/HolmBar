@@ -73,6 +73,7 @@ enum Family {
 #[derive(Default)]
 pub struct TextCache {
     mascot: RefCell<Option<(bool, ID2D1Bitmap1)>>,
+    pet_sheet: RefCell<Option<(bool, usize, ID2D1Bitmap1)>>,
     formats: RefCell<HashMap<(u32, u16, Family, Align, bool, Lang, bool), IDWriteTextFormat>>,
 }
 
@@ -354,6 +355,21 @@ impl Painter<'_> {
             let px = bmp.GetPixelSize();
             let r = r.centred_pixels(px.width, px.height, t.m11);
             let _ = self.ctx.DrawBitmap(bmp, Some(&d2d_rect(r)), 1.0, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None);
+        }
+    }
+
+    /// Each window uses a single pet sheet at a time. Keep it on the
+    /// rendering device across frames and evict it on a coat change.
+    pub(crate) fn pet_sprite(&self, portrait: bool, coat: usize, src: RectF, dst: RectF, load: impl FnOnce() -> Result<ID2D1Bitmap1>) {
+        let mut sheet = self.cache.pet_sheet.borrow_mut();
+        if sheet.as_ref().is_none_or(|(mode, index, _)| (*mode, *index) != (portrait, coat)) {
+            let Ok(bitmap) = load() else { return };
+            *sheet = Some((portrait, coat, bitmap));
+        }
+        if let Some((_, _, bitmap)) = sheet.as_ref() {
+            unsafe {
+                self.ctx.DrawBitmap(bitmap, Some(&d2d_rect(dst)), 1., D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, Some(&d2d_rect(src)), None);
+            }
         }
     }
 

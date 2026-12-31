@@ -1,4 +1,4 @@
-//! Original articulated pets. All distances in the gait model are in animal-local units.
+//! Sprite pets from the supplied sticker and animation sheets. All distances in the gait model are in animal-local units.
 mod art;
 mod stage;
 pub use stage::{Stage, clock_area};
@@ -118,9 +118,9 @@ struct Pose {
     facing: f32,
     phase: f32,
     lift: f32,
-    time: f32,
     moving: bool,
-    slide: bool,
+    running: bool,
+    air_phase: f32,
     idle: f32,
 }
 fn arc(t: f32) -> f32 {
@@ -138,8 +138,7 @@ impl Breed {
         let jump = (speed * self.air * 1.6).min(span * 0.48);
         ((span - jump) / speed, self.air, jump)
     }
-    // Walk a measured distance. During stance the foot's local displacement
-    // exactly cancels the body's travel, even after changing scale or tempo.
+    // The frame cycle and movement share a phase at every speed and scale.
     fn pose(self, time: f32, span: f32) -> Pose {
         let span = span.max(0.);
         let (walk, air, jump_distance) = self.timing(span);
@@ -157,8 +156,8 @@ impl Breed {
         let t = time % leg;
         let moving = t < walk + air;
         let idle = (t - walk - air).max(0.);
-        let slide = self.kind == Penguin && back && t < walk * 0.6;
-        let (x, lift, phase) = if hop {
+        let running = self.kind == Penguin && back && t < walk * 0.6;
+        let (x, lift, phase, air_phase) = if hop {
             let k = t.min(walk) / self.period;
             let u = ((k.fract() - self.stance) / (1. - self.stance)).clamp(0., 1.);
             let start = k.floor() * self.stride;
@@ -166,6 +165,7 @@ impl Breed {
                 start + (span - start).clamp(0., self.stride) * u,
                 arc(u) * self.jump,
                 k.fract(),
+                u,
             )
         } else {
             let u = ((t - walk * 0.55) / air).clamp(0., 1.);
@@ -174,6 +174,7 @@ impl Breed {
                 ground + jump_distance * u,
                 arc(u) * self.jump,
                 (ground / self.stride).fract(),
+                u,
             )
         };
         let turn = ((idle - rest + 0.38) / 0.38).clamp(0., 1.);
@@ -187,62 +188,37 @@ impl Breed {
             facing,
             phase,
             lift,
-            time,
             moving,
-            slide,
+            running,
+            air_phase,
             idle,
         }
-    }
-
-    fn foot(self, phase: f32) -> (f32, f32) {
-        let d = self.stance;
-        if phase < d {
-            ((d * 0.5 - phase) * self.stride, 0.)
-        } else {
-            let u = (phase - d) / (1. - d);
-            (
-                (u * u * (3. - 2. * u) - 0.5) * d * self.stride,
-                arc(u) * 3.2,
-            )
-        }
-    }
-    pub fn preview(self, p: &mut Painter, x: f32, y: f32, index: usize, t: f32) {
-        let pose = self.pose(t, 34.);
-        self.paint(p, x + (pose.x - 17.) * 1.05, y, 1.05, index, pose, 1.);
     }
 }
 
 #[test]
-fn distinct_gaits_keep_their_feet_planted_and_turn_inside_the_lane() {
+fn distinct_gaits_turn_inside_the_lane_and_keep_their_coats() {
     for b in BREEDS {
         for i in 0..2400 {
             let a = b.pose(i as f32 * 0.013, 87.);
             assert!((0.0..=87.).contains(&a.x) && a.lift >= 0.);
         }
-        let (a, _) = b.foot(0.1);
-        let (z, _) = b.foot(0.3);
-        assert!((a - z - b.stride * 0.2).abs() < 0.001);
         assert_ne!(b.coat(0), b.coat(1));
         assert_ne!(b.coat(1), b.coat(2));
     }
 }
 
 #[test]
-fn walking_stance_is_stationary_in_world_coordinates() {
+fn sprite_walk_is_synchronised_to_distance() {
     for b in BREEDS {
         if matches!(b.kind, Rabbit | Frog) {
             continue;
         }
-        let position = |t: f32| {
-            let a = b.pose(t, 300.);
-            let (foot, y) = b.foot(a.phase);
-            assert!(a.moving && a.lift == 0. && y == 0.);
-            a.x + foot
-        };
-        assert!(
-            (position(b.period * 0.08) - position(b.period * 0.29)).abs() < 0.001,
-            "{}",
-            b.name
-        );
+        for phase in [0.08, 0.29, 0.6, 0.92] {
+            let a = b.pose(b.period * phase, 300.);
+            assert!(a.moving && a.lift == 0.);
+            assert!((a.phase - phase).abs() < 0.001);
+            assert!((a.x - a.phase * b.stride).abs() < 0.001);
+        }
     }
 }

@@ -123,7 +123,6 @@ const CHECK_MS: u32 = 250;
 /// Redraws a switch while it slides.
 const TIMER_SLIDE: usize = 3;
 const TIMER_LIBRARY: usize = 5;
-const TIMER_PETS: usize = 4;
 const SLIDE_FRAME_MS: u32 = 15;
 
 struct Win {
@@ -534,11 +533,6 @@ impl Win {
                     }
                 }
             }
-            WM_TIMER if wparam.0 == TIMER_PETS => {
-                if !unsafe { windows::Win32::UI::WindowsAndMessaging::IsIconic(self.hwnd) }.as_bool() {
-                    self.redraw();
-                }
-            }
             WM_TIMER if wparam.0 == TIMER_APPS => {
                 if !apps::looking() {
                     unsafe {
@@ -691,13 +685,6 @@ impl Win {
                     }
                 }
                 self.view.page = i;
-                unsafe {
-                    if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::Pets)) {
-                        SetTimer(Some(self.hwnd), TIMER_PETS, 83, None);
-                    } else {
-                        let _ = KillTimer(Some(self.hwnd), TIMER_PETS);
-                    }
-                }
                 self.view.scroll = 0.0;
                 self.view.apps_said = None;
                 if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::AiProviders)) {
@@ -716,9 +703,6 @@ impl Win {
                 self.view.library.message = Some("Choose a dictation shortcut first.");
             }
             Hit::Toggle("voice", key @ ("enabled" | "dictation"), true) if !self.can_enable(key) => {
-                unsafe {
-                    let _ = KillTimer(Some(self.hwnd), TIMER_PETS);
-                }
                 self.view.page = self.view.pages.iter().position(|p| p.title == "Voice").unwrap_or(0);
                 self.view.scroll = 0.;
                 self.view.library.pending = Some(key);
@@ -1304,7 +1288,6 @@ impl View {
         let n = pet_columns(r.w);
         let pitch = (r.w - 2. * INSET) / n as f32;
         let style = TextStyle { size: 12., weight: 600, color: faint(255), align: Align::Center, ..Default::default() };
-        let t = seconds() * cfg.pet_speed.clamp(50, 180) as f32 / 100.;
         for (i, b) in BREEDS.iter().enumerate() {
             let tile = RectF {
                 x: r.x + INSET + (i % n) as f32 * pitch + 3.,
@@ -1319,7 +1302,7 @@ impl View {
             if on {
                 p.round_rect_stroke(tile, 10., 1.6, widgets::accent());
             }
-            b.preview(p, mid, tile.y + 50., color(cfg), t + i as f32 * 0.47);
+            b.preview(p, mid, tile.y + 50., color(cfg));
             p.text(
                 b.name,
                 RectF {

@@ -161,12 +161,11 @@ impl Leg {
         let stop = (self.duration - self.pause) * 0.29;
         let idle = (time - stop).clamp(0., self.pause);
         let mut a = b.pose(time - idle, self.span);
-        a.time = time;
         if idle > 0. && idle < self.pause {
             a.idle = idle;
             a.moving = false;
         }
-        a.slide = b.kind == Penguin && (0.12..0.26).contains(&progress) && a.lift == 0. && a.moving;
+        a.running = (0.12..0.26).contains(&progress);
         ((a.x - 10.) * self.scale, self.scale, a)
     }
 }
@@ -347,7 +346,8 @@ impl Stage {
                 self.sprites[i] = None;
                 continue;
             };
-            let (offset, s, pose) = leg.sample(b, progress);
+            let (offset, s, mut pose) = leg.sample(b, progress);
+            pose.running |= cfg.pet_speed >= 125;
             if zone == Zone::Notch {
                 self.sprites[i] = None;
                 self.upper[i] = Some((offset, s, pose));
@@ -502,15 +502,15 @@ fn live_pet_overlay() {
     };
     let cpu_start = cpu_ms();
     let at = std::time::Instant::now();
-    for frame in 0..45 {
+    for frame in 0..90 {
         let b = BREEDS[0];
-        let pose = b.pose(frame as f32 / 15., 160.);
+        let pose = b.pose(frame as f32 / 30., 160.);
         draw_on(&sprite.surface, &dev.dwrite, &text, &theme, 1., |p| b.paint(p, 40., 78., 1.3, 0, pose, 1.)).unwrap();
         sprite.place(100. + pose.x * 1.3, 240.);
-        std::thread::sleep(std::time::Duration::from_millis(66));
+        std::thread::sleep(std::time::Duration::from_millis(33));
     }
-    println!("45 paced frames in {:?}, process CPU {:.1} ms", at.elapsed(), cpu_ms() - cpu_start);
-    let point = windows::Win32::Foundation::POINT { x: 100 + (BREEDS[0].pose(44. / 15., 160.).x * 1.3) as i32, y: 225 };
+    println!("90 paced frames in {:?}, process CPU {:.1} ms", at.elapsed(), cpu_ms() - cpu_start);
+    let point = windows::Win32::Foundation::POINT { x: 100 + (BREEDS[0].pose(89. / 30., 160.).x * 1.3) as i32, y: 225 };
     assert_ne!(unsafe { WindowFromPoint(point) }, sprite.window.0);
     let hwnd = unsafe {
         CreateWindowExW(

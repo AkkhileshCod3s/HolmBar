@@ -1962,7 +1962,7 @@ impl App {
     fn pet_timer(&mut self) {
         unsafe {
             if (self.cfg.current.island.pets || self.cfg.current.island.eyes) && !self.paused && !self.pets.fullscreen {
-                SetTimer(Some(self.hwnd()), TIMER_PETS, if self.cfg.current.island.eyes { 15 } else { 66 }, None);
+                SetTimer(Some(self.hwnd()), TIMER_PETS, if self.cfg.current.island.eyes { 15 } else { 30 }, None);
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_PETS);
                 self.pets.clear();
@@ -1982,7 +1982,7 @@ impl App {
         // GetTickCount64 quantizes small frame deltas on some Windows systems.
         static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
         let now = START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64;
-        let pet_frame = cfg.island.pets && (!cfg.island.eyes || now.saturating_sub(self.eyes.pet_frame) >= 60);
+        let pet_frame = cfg.island.pets && (!cfg.island.eyes || now.saturating_sub(self.eyes.pet_frame) >= 28);
         let pets = if pet_frame {
             self.eyes.pet_frame = now;
             self.pets.tick(&self.dev, &self.text, cfg.active_theme(), &cfg.island, self.monitor.rect, self.target_rect, self.monitor.scale, idle, voice)
