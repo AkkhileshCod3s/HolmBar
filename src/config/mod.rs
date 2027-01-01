@@ -241,7 +241,7 @@ impl Default for IslandCfg {
             clock_size: CLOCK_SIZE_MIN,
             eyes: false,
             welcome: true,
-            greeting: "hello".into(),
+            greeting: String::new(),
             greeting_color: "white".into(),
             eye_color: "white".into(),
             time_position: "right".into(),

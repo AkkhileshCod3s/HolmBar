@@ -291,7 +291,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Open corners"), "", slider("island", "radius_expanded", 12.0, 40.0, 1.0, "", |c| c.island.radius_expanded)),
                 row(k!("Gap from top"), k!("Floating shape only"), slider("island", "top_offset", 0.0, 24.0, 1.0, "", |c| c.island.top_offset)),
                 row("Welcome animation", "Play at startup when Windows animations are on.", toggle("island", "welcome", |c| c.island.welcome)).apart(),
-                row("Greeting", "Up to 36 characters", Control::Greeting),
+                row("Your name", "Leave blank for just “hello”.", Control::Greeting),
                 row("Greeting color", "", Control::Choice {
                     table: "island",
                     key: "greeting_color",

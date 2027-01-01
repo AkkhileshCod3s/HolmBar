@@ -1229,14 +1229,15 @@ impl View {
             }
             Control::Greeting => {
                 let field = &mut self.greeting;
-                if !field.keys.active() && field.text() != self.cfg.island.greeting {
+                if !field.keys.active() {
+                    let name = crate::welcome::clean(&self.cfg.island.greeting);
                     field.set_one_line(true);
-                    field.set(&self.cfg.island.greeting);
+                    if field.text() != name { field.set(&name); }
                 }
                 let b = RectF { x: right - 305., y: cy - 16., w: 207., h: 32. };
                 p.round_rect(b, 6., faint(20));
                 if field.keys.active() { p.round_rect_stroke(b, 6., 1., widgets::accent()); }
-                field.draw(p, RectF { x: b.x + 8., y: b.y + 4., w: b.w - 16., h: 24. }, "hello", 13.);
+                field.draw(p, RectF { x: b.x + 8., y: b.y + 4., w: b.w - 16., h: 24. }, "Optional name", 13.);
                 hits.push((b, Hit::Greeting));
                 let button = widgets::button(p, &self.ptr, right - 89., cy - 15., "Preview");
                 hits.push((button, Hit::WelcomePreview));
@@ -1751,7 +1752,7 @@ mod tests {
         assert!(hits.iter().any(|(_, h)| matches!(h, Hit::WelcomePreview)));
         assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Toggle("island", "welcome", false))));
         assert_eq!(hits.iter().filter(|(_, h)| matches!(h, Hit::Choice("island", "greeting_color", _))).count(), 7);
-        assert_eq!(page.greeting.text(), "hello");
+        assert_eq!(page.greeting.text(), "");
     }
 
     #[test]
