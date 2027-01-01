@@ -753,7 +753,7 @@ mod tests {
             let layer = visual.begin_welcome(&stage.dev, size).unwrap();
             let cfg = crate::config::IslandCfg { greeting: text.into(), ..Default::default() };
             let greeting = crate::welcome::Greeting::new(&cfg);
-            for t in [0., 0.35, 1., 1.75, 2.12, 2.5, 2.68] {
+            for t in [0., 0.35, 1., 1.75, 2.3, 2.55, 2.88, crate::welcome::END] {
                 crate::ui::painter::draw_on(&layer.surface, &stage.dev.dwrite, &cache, &theme, scale, |p| {
                     greeting.draw(p, t, RectF { x: (size.x / scale - 160.) / 2., y: 0., w: 160., h: 30. }, &cfg, theme.tint);
                 }).unwrap();

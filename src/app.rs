@@ -1989,7 +1989,7 @@ impl App {
         let Ok(layer) = self.visual.begin_welcome(&self.dev, size) else { return };
         // If a frame message is lost during a nested Windows message loop,
         // never leave the live notch hidden.
-        unsafe { SetTimer(Some(self.hwnd()), TIMER_WELCOME_LIMIT, 3100, None); }
+        unsafe { SetTimer(Some(self.hwnd()), TIMER_WELCOME_LIMIT, crate::welcome::TIMEOUT_MS, None); }
         self.welcome = Some(crate::welcome::Playback {
             layer,
             greeting: crate::welcome::Greeting::new(&self.cfg.current.island),

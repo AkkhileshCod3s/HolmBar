@@ -339,7 +339,7 @@ impl Painter<'_> {
     #[allow(clippy::too_many_arguments)]
     /// Use the Windows handwriting face in place, without distributing a font.
     pub fn script(&mut self, text: &str, r: RectF, progress: f32, color: Rgba) {
-        let Some(f) = self.format(35., 600, Family::Script, Align::Left, true, false) else { return };
+        let Some(f) = self.format(25., 600, Family::Script, Align::Left, true, false) else { return };
         let wide: Vec<u16> = text.encode_utf16().collect();
         let mut metrics = windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_METRICS::default();
         unsafe {
@@ -349,7 +349,7 @@ impl Painter<'_> {
         let k = ((r.w - 8.) / metrics.width.max(1.)).min(1.);
         let w = metrics.width * k + 8.;
         self.push_clip(RectF { x: r.x + (r.w-w)*0.5, w: w*progress, ..r });
-        self.draw_string(text, r, 35.*k, 600, Family::Script, Align::Center, true, color);
+        self.draw_string(text, r, 25.*k, 600, Family::Script, Align::Center, true, color);
         self.pop_clip();
     }
 

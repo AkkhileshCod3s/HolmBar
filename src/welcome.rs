@@ -34,13 +34,18 @@ pub struct Playback {
     pub start: Option<std::time::Instant>,
 }
 
-pub const END: f32 = 2.68;
+const LETTER_SCALE: f32 = 0.80;
+const WRITE_START: f32 = 0.36;
+const WRITE_SECONDS: f32 = 1.84;
+const FADE_START: f32 = WRITE_START + WRITE_SECONDS + 0.22;
+pub const END: f32 = FADE_START + 0.58;
+pub const TIMEOUT_MS: u32 = (END * 1000.) as u32 + 500;
 fn ease(t: f32, start: f32, end: f32) -> f32 {
     let x = ((t - start) / (end - start)).clamp(0., 1.);
     x * x * (3. - 2. * x)
 }
 pub fn reveal(t: f32) -> f32 {
-    ease(t, 2.38, END)
+    ease(t, END - 0.24, END)
 }
 pub fn clean(s: &str) -> String {
     // Older builds saved the whole greeting. Never write the prefix twice.
@@ -244,7 +249,7 @@ impl Greeting {
                 fallback = name;
             }
         }
-        let width = (span * 1.12 + 86.).clamp(268., 490.);
+        let width = (span * LETTER_SCALE + 48.).clamp(188., 350.);
         Self {
             strokes,
             length,
@@ -257,14 +262,14 @@ impl Greeting {
 
     pub fn draw(&self, p: &mut Painter, t: f32, rest: RectF, cfg: &IslandCfg, fill: Rgba) {
         let drop = ease(t, 0., 0.33);
-        let grow = ease(t, 0.14, 0.55);
-        let shrink = ease(t, 2.05, 2.48);
+        let grow = ease(t, 0.10, WRITE_START);
+        let shrink = ease(t, FADE_START + 0.10, END - 0.17);
         let mix = |a: f32, b: f32, u: f32| a + (b - a) * u;
-        let w = mix(mix(92., self.width, grow), rest.w, shrink);
-        let h = mix(mix(28., 82., grow), rest.h, shrink);
+        let w = mix(mix(92., self.width.max(rest.w), grow), rest.w, shrink);
+        let h = mix(mix(28., 60_f32.max(rest.h), grow), rest.h, shrink);
         let y = mix(-h, rest.y, drop);
         let x = rest.x + (rest.w - w) * 0.5;
-        let radius = mix(25., cfg.radius_collapsed, shrink).min(h * 0.5);
+        let radius = mix(19., cfg.radius_collapsed, shrink).min(h * 0.5);
         let top = if cfg.shape == Shape::Hanging { radius } else { 0. };
         p.round_rect(
             RectF {
@@ -276,8 +281,8 @@ impl Greeting {
             radius,
             Rgba(fill.0, fill.1, fill.2, 255),
         );
-        let progress = ((t - 0.42) / 1.28).clamp(0., 1.);
-        let alpha = 1. - ease(t, 1.89, 2.14);
+        let progress = ((t - WRITE_START) / WRITE_SECONDS).clamp(0., 1.);
+        let alpha = 1. - ease(t, FADE_START, FADE_START + 0.22);
         if progress <= 0. || alpha <= 0. {
             return;
         }
@@ -286,7 +291,7 @@ impl Greeting {
             ink = Rgba(28, 28, 30, 255)
         }
         ink.3 = (255. * alpha) as u8;
-        let scale = ((self.width - 44.) / self.span).min(1.12);
+        let scale = ((self.width - 44.) / self.span).min(LETTER_SCALE);
         let left = x + (w - self.span * scale) * 0.5;
         let mid = y + h * 0.5;
         let map = |v: &Vector2| Vector2 {
@@ -309,7 +314,7 @@ impl Greeting {
                     y: mix(a.y, b.y, u),
                 }));
             }
-            let pen = 4.1 * scale / 1.12;
+            let pen = 3.65 * scale;
             if stroke.len() > 1 {
                 p.stroke(&stroke, pen, ink)
             }
@@ -346,6 +351,8 @@ mod tests {
         assert_eq!(clean(&"é".repeat(100)).chars().count(), 36);
         let g = Greeting::new(&IslandCfg::default());
         assert_eq!(g.strokes.len(), 1);
+        assert_eq!(g.width, 188.);
+        assert!(END <= 3.01 && WRITE_SECONDS > 1.8);
         assert!(g.strokes[0].dist.windows(2).all(|a| a[0] < a[1]));
         assert_eq!(reveal(2.), 0.);
         assert_eq!(reveal(END), 1.);
@@ -363,6 +370,8 @@ mod tests {
         assert_eq!(make("hello").length, hello.length);
         let named = make("Akhilesh");
         assert_eq!(named.length, make("hello Akhilesh").length);
+        assert!(named.width < 280.);
+        assert_eq!(make(&"W".repeat(36)).width, 350.);
         assert_eq!(named.strokes[0].dist, hello.strokes[0].dist);
         assert_eq!(named.strokes[1].dist[0], hello.length);
         assert!(named.length > hello.length);
