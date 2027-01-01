@@ -225,6 +225,8 @@ pub trait Panel {
     fn countdown(&self) -> Option<String> {
         None
     }
+    /// Timed lyrics between the album cover and the equaliser.
+    fn notch_lyrics(&self) -> Option<crate::music::lyric_view::Frame<'_>> { None }
     /// Something live to show on the closed island (music playing).
     fn live(&self) -> Option<Live> {
         None

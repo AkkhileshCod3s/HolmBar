@@ -405,6 +405,8 @@ impl Default for PopupsCfg {
 pub struct MusicCfg {
     /// Synced lyrics from LRCLIB. The only network feature; off by default.
     pub lyrics: bool,
+    /// Also show synced lyrics in the closed music strip.
+    pub notch_lyrics: bool,
     /// The island takes on the music's colour while it plays.
     pub tint: bool,
     /// The player the island follows when several have music: its

@@ -10,6 +10,7 @@ pub enum Action {
     /// Put the fetched update in place.
     Update,
     Music(crate::music::MusicAction),
+    ToggleNotchLyrics,
     /// While dragging a seek bar: the fraction under the pointer.
     SeekPreview(f32),
     Task(crate::taskmgr::panel::TaskAction),

@@ -998,7 +998,8 @@ impl App {
     /// The size the island takes while closed.
     fn rest_size(&self) -> SizeClass {
         let island = &self.cfg.current.island;
-        rest_size(self.presence, self.is_live(), island.idle, island.music_line, island.music_title)
+        let lyrics = self.cfg.current.music.notch_lyrics && self.panels.iter().any(|p| p.notch_lyrics().is_some());
+        rest_size(self.presence, self.is_live(), island.idle, island.music_line && !lyrics, island.music_title || lyrics)
     }
 
     /// Whether music started or ended while closed, for another size, or to
@@ -1160,6 +1161,7 @@ impl App {
         let panels = &mut self.panels;
         let mut hits = Vec::new();
         let mut shapes = Vec::new();
+        let mut lyric_tick = None;
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
             match size {
                 SizeClass::Expanded => {
@@ -1219,7 +1221,19 @@ impl App {
                             None => p.icon('\u{E8D6}', r, 13.0, l.color),
                         }
                         match live_middle(size, clock_on) {
-                            LiveMiddle::Title => draw_live_title(p, live_title_area(full), l, &theme),
+                            LiveMiddle::Title => {
+                                let area = live_title_area(full);
+                                if let Some(frame) = panels.iter().find_map(|panel| panel.notch_lyrics()) {
+                                    if frame.current.is_empty() {
+                                        draw_live_title(p, area, l, &theme);
+                                        lyric_tick = frame.wake(false);
+                                    } else {
+                                        lyric_tick = frame.draw(p, area, false, crate::ui::hover::animations_on());
+                                    }
+                                } else {
+                                    draw_live_title(p, area, l, &theme);
+                                }
+                            }
                             LiveMiddle::Clock => {
                                 let dot = panels.iter().find_map(|p| p.strip_indicator());
                                 draw_idle(p, live_title_area(full), &theme, dot, panels.iter().find_map(|p| p.countdown()), 1.0);
@@ -1256,7 +1270,7 @@ impl App {
                 self.glide.jump(i.offset);
             }
         }
-        self.update_tick();
+        self.update_tick(lyric_tick);
     }
 
     /// Moves the scrollbar to the tab's thumb. It shows when the tab has been
@@ -1387,10 +1401,12 @@ impl App {
     }
 
     /// Use the panel rate again as soon as the tab marker settles.
-    fn update_tick(&self) {
+    fn update_tick(&self, lyric_tick: Option<u32>) {
         let want = if self.size == SizeClass::Expanded {
             let panel = self.panels[self.active].tick_ms();
             if self.tab_slide.running() { Some(panel.unwrap_or(16).min(16)) } else { panel }
+        } else if self.size == SizeClass::Music && !self.paused && !self.presence.blocks_island() {
+            lyric_tick
         } else {
             None
         };
@@ -1928,6 +1944,11 @@ impl App {
             self.panels = arrange_panels(&new_order, old, &self.tx);
             self.active = active_id.and_then(|id| self.panels.iter().position(|p| p.id() == id)).unwrap_or(0);
         }
+        // A settings switch can change mid-track without a new media event.
+        if let Some(music) = self.panels.iter_mut().find(|p| p.id() == PanelId::Music) {
+            let mut ctx = Ctx { cfg: &self.cfg.current, tx: &self.tx, hwnd: self.tx.hwnd(), dev: &self.dev };
+            music.on_event(&AppEvent::ConfigChanged, &mut ctx);
+        }
         self.update_foreground_watch();
         self.tell_tabs();
         self.presence = self.compute_presence();
@@ -1963,6 +1984,13 @@ impl App {
         }
         self.visual.remove_pets();
         self.pet_timer();
+        if self.size == SizeClass::Music {
+            if show {
+                self.redraw();
+            } else {
+                unsafe { let _ = KillTimer(Some(self.hwnd()), TIMER_TICK); }
+            }
+        }
         let _ = self.visual.set_visible(show);
         unsafe {
             let _ = ShowWindow(self.hwnd(), if show { SW_SHOWNOACTIVATE } else { SW_HIDE });
@@ -2965,7 +2993,7 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_TICK => {
-                if self.size == SizeClass::Expanded {
+                if self.size == SizeClass::Expanded || (self.size == SizeClass::Music && !self.paused && !self.presence.blocks_island()) {
                     self.redraw();
                 }
                 Some(LRESULT(0))

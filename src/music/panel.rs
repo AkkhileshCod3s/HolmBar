@@ -8,7 +8,8 @@ use std::sync::Arc;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
 
-use super::lyrics::{LyricLine, TrackQuery, current_line, fetch};
+use super::lyrics::{LyricLine, TrackQuery, fetch};
+use super::lyric_view::Frame;
 use super::session::MusicService;
 use super::timeline::{estimate_position, steady_position};
 use super::{MediaSnapshot, MusicAction, empty};
@@ -341,6 +342,8 @@ pub struct MusicPanel {
     /// Seek fraction while the user drags the bar.
     drag: Option<f32>,
     lyrics_on: bool,
+    notch_lyrics: bool,
+    lyric_save_error: bool,
     /// Recent tracks' lyrics (empty = looked up, none found).
     lyrics: VecDeque<(TrackKey, Vec<LyricLine>)>,
     lyrics_pending: Option<TrackKey>,
@@ -372,6 +375,8 @@ impl MusicPanel {
             art_accent: None,
             drag: None,
             lyrics_on: false,
+            notch_lyrics: false,
+            lyric_save_error: false,
             lyrics: VecDeque::new(),
             lyrics_pending: None,
             pressed: None,
@@ -449,29 +454,25 @@ impl MusicPanel {
     }
 
     /// Asks LRCLIB once per track, only when lyrics are turned on.
-    fn maybe_fetch_lyrics(&mut self, ctx: &Ctx) {
-        self.lyrics_on = ctx.cfg.music.lyrics;
+    fn maybe_fetch_lyrics(&mut self, cfg: &crate::config::MusicCfg, tx: &EventSender) {
+        // A failed lookup is cached during playback. A deliberate re-enable
+        // should retry the current song, e.g. after reconnecting.
+        let retry = cfg.notch_lyrics && !self.notch_lyrics;
+        self.notch_lyrics = cfg.notch_lyrics;
+        self.lyrics_on = cfg.lyrics || cfg.notch_lyrics;
         let Some(s) = &self.snap else { return };
         if !self.lyrics_on || s.title.is_empty() {
             return;
         }
         let key = (s.title.clone(), s.artist.clone());
+        if retry {
+            self.lyrics.retain(|(k, lines)| k != &key || !lines.is_empty());
+        }
         if self.lines_for(&key).is_some() || self.lyrics_pending.as_ref() == Some(&key) {
             return;
         }
         self.lyrics_pending = Some(key.clone());
-        fetch(ctx.tx.clone(), TrackQuery { key, album: s.album.clone(), duration_ms: s.duration_ms });
-    }
-
-    /// The current and next lyric lines, when lyrics are on and known.
-    fn lyric_pair(&self, s: &MediaSnapshot, pos_ms: u64) -> Option<(String, String)> {
-        if !self.lyrics_on {
-            return None;
-        }
-        let lines = self.lines_for(&(s.title.clone(), s.artist.clone()))?;
-        let i = current_line(lines, pos_ms)?;
-        let next = lines.get(i + 1).map(|l| l.text.clone()).unwrap_or_default();
-        Some((lines[i].text.clone(), next))
+        fetch(tx.clone(), TrackQuery { key, album: s.album.clone(), duration_ms: s.duration_ms });
     }
 
     fn accent(&self, theme_accent: Rgba) -> Rgba {
@@ -555,6 +556,7 @@ impl Panel for MusicPanel {
     }
 
     fn on_open(&mut self, ctx: &mut Ctx) {
+        self.maybe_fetch_lyrics(&ctx.cfg.music, ctx.tx);
         if self.snap.is_none() {
             self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
         }
@@ -578,10 +580,10 @@ impl Panel for MusicPanel {
         let key = (s.title.clone(), s.artist.clone());
         let last = self.shown_pos.as_ref().filter(|(k, _)| *k == key).map(|(_, p)| *p);
         let pos = steady_position(last, estimate_position(&s, now), s.playing);
-        let lyric = self.lyric_pair(&s, pos);
+        let has_lines = self.lyrics_on && self.lines_for(&key).is_some_and(|v| !v.is_empty());
         let note = lyric_note(self.lyrics_on, self.lines_for(&key));
-        self.shown_pos = Some((key, pos));
-        let block = ART + SEEK_GAP + 26.0 + if lyric.is_some() || note.is_some() { LYRIC_H } else { 0.0 };
+        self.shown_pos = Some((key.clone(), pos));
+        let block = ART + SEEK_GAP + 26.0 + if self.lyrics_on || s.duration_ms == 0 { LYRIC_H } else { 0.0 };
         let top = (area.y + (area.h - block) / 2.0).max(area.y).round();
         let (art, text, ctl) = row_boxes(area, top);
         let phase = s.playing.then(|| wave_phase(now));
@@ -597,7 +599,8 @@ impl Panel for MusicPanel {
             (None, 0) => 0.0,
             (None, d) => pos as f32 / d as f32,
         };
-        let seek_y = art.y + ART + SEEK_GAP;
+        let compact = (self.lyrics_on || duration == 0) && area.h < 165.;
+        let seek_y = art.y + ART + if compact { 15. } else { SEEK_GAP };
         draw_seek(p, RectF { x: area.x, y: seek_y, w: area.w, h: 0.0 }, frac, phase, accent);
         if duration > 0 {
             hits.push(HitRegion {
@@ -617,24 +620,54 @@ impl Panel for MusicPanel {
             let left = if pos > 0 { fmt_time(pos) } else { "--:--".into() };
             p.text(&left, times, &mono);
             p.text("--:--", times, &TextStyle { align: Align::Right, ..mono });
-            let hint = TextStyle { size: 11.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
-            p.text(tr("Player doesn't report progress"), times, &hint);
         }
 
-        if let Some((cur, next)) = lyric {
-            let y = times.y + 24.0;
-            let st = TextStyle { size: 14.0, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
-            p.text(&cur, RectF { x: area.x, y, w: area.w, h: 20.0 }, &st);
-            let nx = TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..st };
-            p.text(&next, RectF { x: area.x, y: y + 20.0, w: area.w, h: 18.0 }, &nx);
-        } else if let Some(n) = note {
-            let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
-            p.text(tr(n), RectF { x: area.x, y: times.y + 32.0, w: area.w, h: 18.0 }, &st);
+        // Start immediately below the seek hit zone, including at minimum height.
+        let toggle = RectF { x: area.x + area.w / 2. - 70., y: seek_y + 12., w: 140., h: 19. };
+        let label = if self.lyric_save_error {
+            "Cannot save · Retry"
+        } else if self.notch_lyrics {
+            "Notch lyrics · On"
+        } else {
+            "Notch lyrics · LRCLIB"
+        };
+        let Rgba(r, g, b, _) = theme.text;
+        let (bg, fg) = if self.notch_lyrics { (accent, ink_on(accent)) } else { (Rgba(r, g, b, 26), theme.text) };
+        p.round_rect(toggle, 9.5, bg);
+        p.text(label, toggle, &TextStyle { size: 11., weight: 600, color: fg, align: Align::Center, ..Default::default() });
+        hits.push(HitRegion { rect: toggle, action: Action::ToggleNotchLyrics, drag: false });
+
+        let area = RectF { x: area.x, y: seek_y + 32., w: area.w, h: (area.y + area.h + 14. - seek_y - 32.).clamp(18., 39.) };
+        if has_lines {
+            let shown = self.drag.filter(|_| duration > 0).map_or(pos, |f| (f.clamp(0.,1.) as f64 * duration as f64) as u64);
+            if let Some(frame) = self.lines_for(&key).and_then(|lines| Frame::at(lines, shown, duration, s.rate)) {
+                let animate = s.playing && self.drag.is_none() && crate::ui::hover::animations_on();
+                frame.draw(p, area, area.h >= 37., animate);
+            }
+        } else if self.lyrics_on || duration == 0 {
+            let hint = if let Some(n) = note {
+                tr(n)
+            } else if self.lyrics_pending.as_ref() == Some(&key) && self.lyrics_on {
+                "Finding synced lyrics…"
+            } else {
+                tr("Player doesn't report progress")
+            };
+            p.text(hint, area, &TextStyle { size: 12., color: theme.subtext, align: Align::Center, ..Default::default() });
         }
     }
 
     fn on_action(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
         match a {
+            Action::ToggleNotchLyrics => {
+                match crate::settings::edit::save_key("music", "notch_lyrics", if self.notch_lyrics { "false" } else { "true" }) {
+                    Ok(cfg) => {
+                        self.lyric_save_error = false;
+                        self.maybe_fetch_lyrics(&cfg.music, ctx.tx);
+                    }
+                    Err(_) => self.lyric_save_error = true,
+                }
+                true
+            }
             Action::Listen(i) => {
                 if let Some(place) = self.places.get(*i) {
                     crate::controls::system::open(&place.target);
@@ -676,6 +709,10 @@ impl Panel for MusicPanel {
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
         match e {
+            AppEvent::ConfigChanged => {
+                self.maybe_fetch_lyrics(&ctx.cfg.music, ctx.tx);
+                true
+            }
             AppEvent::Media(snap) => {
                 let before = std::mem::replace(&mut self.snap, snap.clone());
                 if let (Some(s), None) = (before, snap) {
@@ -683,7 +720,7 @@ impl Panel for MusicPanel {
                     self.places = empty::places(ctx.dev, &ctx.cfg.music.player, ctx.cfg.taskbar.pinned.as_deref().unwrap_or_default(), ctx.cfg.music.icons_only);
                 }
                 self.update_art(ctx);
-                self.maybe_fetch_lyrics(ctx);
+                self.maybe_fetch_lyrics(&ctx.cfg.music, ctx.tx);
                 self.refresh_volume();
                 true
             }
@@ -701,10 +738,14 @@ impl Panel for MusicPanel {
                 if self.lyrics_pending.as_ref() == Some(key) {
                     self.lyrics_pending = None;
                 }
+                self.lyrics.retain(|(k, _)| k != key);
                 if self.lyrics.len() >= LYRICS_CACHE {
                     self.lyrics.pop_front();
                 }
-                self.lyrics.push_back((key.clone(), lines.clone()));
+                // Empty timestamps inside a song mark instrumental gaps.
+                // A result made entirely of empty stamps has no usable lyrics.
+                let timed = if lines.iter().any(|l| !l.text.trim().is_empty()) { lines.clone() } else { Vec::new() };
+                self.lyrics.push_back((key.clone(), timed));
                 true
             }
             _ => false,
@@ -726,9 +767,16 @@ impl Panel for MusicPanel {
     }
 
     fn tick_ms(&self) -> Option<u32> {
-        let moving = self.snap.as_ref().is_some_and(|s| s.playing && s.duration_ms > 0);
+        let moving = self.snap.as_ref().is_some_and(|s| s.playing && (s.duration_ms > 0 || self.notch_lyrics().is_some()));
         let age = self.pressed.map(|(_, at)| now_ms().saturating_sub(at));
         frame_interval(moving, age)
+    }
+
+    fn notch_lyrics(&self) -> Option<Frame<'_>> {
+        let s = self.snap.as_ref()?;
+        if !self.notch_lyrics || !s.playing { return None; }
+        let (_,lines) = self.lyrics.iter().find(|((title, artist),_)| title == &s.title && artist == &s.artist)?;
+        Frame::at(lines, estimate_position(s, now_ms()), s.duration_ms, s.rate)
     }
 
     fn live(&self) -> Option<Live> {
@@ -861,6 +909,41 @@ mod tests {
         let line = |at_ms, text: &str| LyricLine { at_ms, text: text.into() };
         m.lyrics.push_back((("Evening over the hills".into(), "The Paper Lanterns".into()), vec![line(80_000, "And the lights come on below"), line(88_000, "One by one by one")]));
         m
+    }
+
+    #[test]
+    #[ignore = "starts a Windows media watcher and draws a synthetic track"]
+    fn notch_lyric_controls_and_playback() {
+        let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED) };
+        let mut m = playing();
+        assert!(m.notch_lyrics().is_none());
+        m.notch_lyrics = true;
+        m.snap.as_mut().unwrap().rate = 0.;
+        assert_eq!(m.notch_lyrics().unwrap().current, m.lyrics[0].1[0].text);
+        m.apply_local(MusicAction::Seek(0.5));
+        assert_eq!(m.notch_lyrics().unwrap().current, m.lyrics[0].1[1].text);
+        m.apply_local(MusicAction::PlayPause);
+        assert!(m.notch_lyrics().is_none());
+        m.apply_local(MusicAction::PlayPause);
+        m.apply_local(MusicAction::Seek(0.1));
+        assert!(m.notch_lyrics().unwrap().current.is_empty());
+        m.snap.as_mut().unwrap().title = "Different recording".into();
+        assert!(m.notch_lyrics().is_none());
+        m.snap.as_mut().unwrap().title = m.lyrics[0].0.0.clone();
+        m.apply_local(MusicAction::Seek(0.39));
+        let dev = shot::device();
+        for (w,h) in [(464.,138.),(504.,198.),(744.,338.)] {
+            let mut hits = Vec::new();
+            let area = RectF { x: 0., y: 0., w, h };
+            shot::drawn(&dev,(w as u32, h as u32+16),1.,(0,0),Rgba(0,0,0,255),|p| m.draw(p,area,&mut hits));
+            let button = hits.iter().find(|r| matches!(r.action,Action::ToggleNotchLyrics)).unwrap().rect;
+            let seek = hits.iter().find(|r| matches!(r.action, Action::Music(MusicAction::Seek(_)))).unwrap().rect;
+            assert!(button.y >= seek.y + seek.h && button.y + button.h <= h + 10.);
+        }
+        shot::tab_as("notch-lyrics-music", PanelId::Music, |p, area, hits| {
+            m.art = Some(shot::landscape(p, 320, 320, 0));
+            m.draw(p, area, hits);
+        });
     }
 
     #[test]
