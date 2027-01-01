@@ -63,6 +63,7 @@ impl Default for TextStyle {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 enum Family {
+    Script,
     Text,
     Icon,
     Mono,
@@ -86,6 +87,7 @@ impl TextCache {
         }
         let family = match fam {
             Family::Text => w!("Segoe UI Variable Text"),
+            Family::Script => w!("Segoe Script"),
             Family::Icon => w!("Segoe Fluent Icons"),
             Family::Mono => w!("Consolas"),
         };
@@ -335,6 +337,22 @@ impl Painter<'_> {
     }
 
     #[allow(clippy::too_many_arguments)]
+    /// Use the Windows handwriting face in place, without distributing a font.
+    pub fn script(&mut self, text: &str, r: RectF, progress: f32, color: Rgba) {
+        let Some(f) = self.format(35., 600, Family::Script, Align::Left, true, false) else { return };
+        let wide: Vec<u16> = text.encode_utf16().collect();
+        let mut metrics = windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_METRICS::default();
+        unsafe {
+            let Ok(layout) = self.dwrite.CreateTextLayout(&wide, &f, f32::MAX, 90.) else { return };
+            if layout.GetMetrics(&mut metrics).is_err() { return }
+        }
+        let k = ((r.w - 8.) / metrics.width.max(1.)).min(1.);
+        let w = metrics.width * k + 8.;
+        self.push_clip(RectF { x: r.x + (r.w-w)*0.5, w: w*progress, ..r });
+        self.draw_string(text, r, 35.*k, 600, Family::Script, Align::Center, true, color);
+        self.pop_clip();
+    }
+
     fn draw_string(&mut self, s: &str, r: RectF, size: f32, weight: u16, fam: Family, align: Align, single: bool, c: Rgba) {
         let rtl = fam == Family::Text && right_to_left(s);
         let Some(f) = self.format(size, weight, fam, align, single, rtl) else { return };

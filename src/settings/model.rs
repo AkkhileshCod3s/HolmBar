@@ -29,6 +29,7 @@ fn chosen_key(options: &'static [(&'static str, &'static str)], key: Hotkey) -> 
 
 #[derive(Clone, Copy)]
 pub enum Control {
+    Greeting,
     Toggle { table: &'static str, key: &'static str, get: fn(&Config) -> bool },
     Choice { table: &'static str, key: &'static str, options: &'static [(&'static str, &'static str)], get: fn(&Config) -> &'static str },
     Slider { table: &'static str, key: &'static str, min: f32, max: f32, step: f32, unit: &'static str, get: fn(&Config) -> f32 },
@@ -289,6 +290,14 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Closed corners"), "", slider("island", "radius_collapsed", 4.0, 22.0, 1.0, "", |c| c.island.radius_collapsed)).apart(),
                 row(k!("Open corners"), "", slider("island", "radius_expanded", 12.0, 40.0, 1.0, "", |c| c.island.radius_expanded)),
                 row(k!("Gap from top"), k!("Floating shape only"), slider("island", "top_offset", 0.0, 24.0, 1.0, "", |c| c.island.top_offset)),
+                row("Welcome animation", "Play at startup when Windows animations are on.", toggle("island", "welcome", |c| c.island.welcome)).apart(),
+                row("Greeting", "Up to 36 characters", Control::Greeting),
+                row("Greeting color", "", Control::Choice {
+                    table: "island",
+                    key: "greeting_color",
+                    options: &crate::eyes::COLORS,
+                    get: |c| crate::eyes::COLORS.iter().find(|(k, _)| *k == c.island.greeting_color).map_or("white", |v| v.0),
+                }),
             ],
         },
         Page {
@@ -834,7 +843,7 @@ mod tests {
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..9, 9..12, 12..13]);
         // Eyes, theme, sizes and corners keep their own groups.
-        assert_eq!(cards_of("Appearance"), [0..4, 4..5, 5..9, 9..14, 14..17]);
+        assert_eq!(cards_of("Appearance"), [0..4, 4..5, 5..9, 9..14, 14..17, 17..20]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2]);

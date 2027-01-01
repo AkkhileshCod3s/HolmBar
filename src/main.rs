@@ -15,6 +15,7 @@ mod notifications;
 mod config;
 mod events;
 mod eyes;
+mod welcome;
 mod kept;
 mod launch;
 mod layout;

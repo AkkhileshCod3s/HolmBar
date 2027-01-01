@@ -93,6 +93,8 @@ thread_local! {
 
 #[derive(Clone, Debug)]
 enum Hit {
+    Greeting,
+    WelcomePreview,
     Nav(usize),
     Toggle(&'static str, &'static str, bool),
     Choice(&'static str, &'static str, &'static str),
@@ -145,6 +147,7 @@ struct Win {
 
 /// What the window shows, and everything needed to draw it.
 struct View {
+    greeting: crate::ui::textbox::TextBox,
     pages: Vec<Page>,
     page: usize,
     library: super::voice::Library,
@@ -371,6 +374,7 @@ impl Win {
                 scroll: 0.0,
                 drag: None,
                 provider: 0,
+                greeting: Default::default(),
                 ai: ai_providers::load_forms(),
                 apps_said: None,
                 ptr: Pointer::default(),
@@ -412,6 +416,30 @@ impl Win {
                 self.view.cfg = read_config();
                 self.redraw();
                 return None;
+            }
+            WM_CHAR if self.view.greeting.keys.active() => {
+                if let Some(c) = crate::app::joined(&mut self.half_char, wparam.0 as u16) {
+                    if c == '\r' {
+                        self.save_greeting();
+                    } else {
+                        let field = &mut self.view.greeting;
+                        field.on_char(c, self.hwnd);
+                        if field.text().chars().count() > 36 {
+                            let short: String = field.text().chars().take(36).collect();
+                            field.set(&short);
+                        }
+                    }
+                }
+                self.redraw();
+            }
+            WM_KEYDOWN if self.view.greeting.keys.active() => {
+                let key = VIRTUAL_KEY(wparam.0 as u16);
+                if key == VK_ESCAPE {
+                    self.view.greeting.keys.release();
+                } else {
+                    self.view.greeting.on_key(key);
+                }
+                self.redraw();
             }
             WM_CHAR => {
                 // Typed text belongs to the AI box that has the keyboard.
@@ -563,6 +591,7 @@ impl Win {
                 self.redraw();
             }
             WM_CLOSE => unsafe {
+                self.save_greeting();
                 let _ = DestroyWindow(self.hwnd);
             },
             _ => return None,
@@ -661,8 +690,19 @@ impl Win {
         self.hits.iter().rev().find(|(r, _)| x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h).map(|(_, h)| h.clone())
     }
 
+    fn save_greeting(&mut self) {
+        if self.view.greeting.keys.active() {
+            self.view.greeting.keys.release();
+            let value = crate::welcome::clean(self.view.greeting.text());
+            if self.view.cfg.island.greeting != value {
+                self.write("island", "greeting", &toml_string(&value));
+            }
+        }
+    }
+
     fn on_down(&mut self, (x, y): (f32, f32)) {
         let hit = self.hit_at((x, y));
+        if !matches!(hit, Some(Hit::Greeting)) { self.save_greeting(); }
         // A press away from the AI boxes takes the keyboard from them.
         if !matches!(hit, Some(Hit::Ai(AiHit::Field(..)))) && ai_providers::active_index(&self.view.ai).is_some() {
             ai_providers::release_all(&mut self.view.ai);
@@ -675,6 +715,12 @@ impl Win {
         };
         self.view.library.capture = false;
         match hit {
+            Hit::Greeting => {
+                self.view.greeting.keys.focus(self.hwnd);
+                self.view.greeting.press(x, y);
+                self.redraw();
+            }
+            Hit::WelcomePreview => crate::welcome::preview(),
             Hit::Model(a) => self.model_action(a),
             Hit::Nav(i) => {
                 self.view.library.confirm = None;
@@ -1140,7 +1186,8 @@ impl View {
                 let words = p.text_width(tr("On"), &st).max(p.text_width(tr("Off"), &st)).ceil();
                 widgets::SWITCH_W + widgets::SWITCH_WORDS_GAP + words
             }
-            Control::Choice { key: "eye_color", .. } => 231.,
+            Control::Greeting => 305.,
+            Control::Choice { key: "eye_color" | "greeting_color", .. } => 231.,
             Control::Choice { key: "dictation_key", .. } => 200.,
             Control::Choice { options, .. } => widgets::segments_width(p, &labels(options)),
             Control::Slider { .. } => SLIDER_W + VALUE_W,
@@ -1180,16 +1227,30 @@ impl View {
                 widgets::switch_words(p, right, cy, tr(if on { "On" } else { "Off" }));
                 hits.push((r, Hit::Panel(name, !on)));
             }
-            Control::Choice { key: "eye_color", options, .. } => {
+            Control::Greeting => {
+                let field = &mut self.greeting;
+                if !field.keys.active() && field.text() != self.cfg.island.greeting {
+                    field.set_one_line(true);
+                    field.set(&self.cfg.island.greeting);
+                }
+                let b = RectF { x: right - 305., y: cy - 16., w: 207., h: 32. };
+                p.round_rect(b, 6., faint(20));
+                if field.keys.active() { p.round_rect_stroke(b, 6., 1., widgets::accent()); }
+                field.draw(p, RectF { x: b.x + 8., y: b.y + 4., w: b.w - 16., h: 24. }, "hello", 13.);
+                hits.push((b, Hit::Greeting));
+                let button = widgets::button(p, &self.ptr, right - 89., cy - 15., "Preview");
+                hits.push((button, Hit::WelcomePreview));
+            }
+            Control::Choice { key: key @ ("eye_color" | "greeting_color"), options, get, .. } => {
                 for (i, &(value, _)) in options.iter().enumerate() {
                     let cx = right - 15. - (6 - i) as f32 * 33.;
                     let b = RectF { x: cx - 14., y: cy - 14., w: 28., h: 28. };
                     p.circle(cx, cy, 11., Rgba(12, 12, 12, 255));
                     p.circle(cx, cy, 8., crate::eyes::color(value));
-                    if self.cfg.island.eye_color == value {
+                    if get(&self.cfg) == value {
                         p.round_rect_stroke(b, 14., 2., widgets::accent());
                     }
-                    hits.push((b, Hit::Choice("island", "eye_color", value)));
+                    hits.push((b, Hit::Choice("island", key, value)));
                 }
             }
             Control::Choice { key: "dictation_key", .. } => {
@@ -1663,6 +1724,7 @@ mod tests {
             scroll: 0.0,
             drag: None,
             provider: 0,
+            greeting: Default::default(),
             ai: ai_providers::load_forms(),
             apps_said: None,
             ptr,
@@ -1677,6 +1739,19 @@ mod tests {
         let mut hits = Vec::new();
         crate::ui::painter::shot::take(name, W as u32, H as u32, |p| v.draw(p, &mut hits));
         hits
+    }
+
+    #[test]
+    fn welcome_controls_are_reachable_and_separate_from_eye_color() {
+        let mut page = view("Appearance", Pointer::default());
+        page.scroll = 10000.;
+        page.clamp_scroll();
+        let hits = drawn("welcome-controls", &mut page);
+        assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Greeting)));
+        assert!(hits.iter().any(|(_, h)| matches!(h, Hit::WelcomePreview)));
+        assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Toggle("island", "welcome", false))));
+        assert_eq!(hits.iter().filter(|(_, h)| matches!(h, Hit::Choice("island", "greeting_color", _))).count(), 7);
+        assert_eq!(page.greeting.text(), "hello");
     }
 
     #[test]

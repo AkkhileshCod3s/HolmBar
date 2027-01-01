@@ -149,7 +149,53 @@ fn fade(c: &windows::UI::Composition::Compositor, pace: f32, to: f32, ms: i64) -
     Ok(a)
 }
 
+/// Temporary sibling of the live island. The clock and pets keep drawing
+/// underneath and fade in as one, without changing the window or hit testing.
+pub struct WelcomeLayer {
+    pub surface: CompositionDrawingSurface,
+    sprite: SpriteVisual,
+    normal: ContainerVisual,
+}
+
+impl WelcomeLayer {
+    pub fn blend(&self, amount: f32) -> Result<()> {
+        // Bring up the backing layer first to avoid a translucent flash.
+        self.normal.SetOpacity((amount * 8.).min(1.))?;
+        self.sprite.SetOpacity(1. - amount)
+    }
+}
+
 impl IslandVisual {
+    pub fn begin_welcome(&self, dev: &RenderDevice, size: Vector2) -> Result<WelcomeLayer> {
+        let c = &dev.compositor;
+        let stage = c.CreateContainerVisual()?;
+        let normal = c.CreateContainerVisual()?;
+        for layer in [&stage, &normal] {
+            layer.SetRelativeSizeAdjustment(Vector2 { x: 1., y: 1. })?;
+        }
+        let sprite = c.CreateSpriteVisual()?;
+        let surface = dev.create_surface(size.x, size.y)?;
+        sprite.SetSize(size)?;
+        sprite.SetBrush(&c.CreateSurfaceBrushWithSurface(&surface)?)?;
+        stage.Children()?.InsertAtTop(&normal)?;
+        stage.Children()?.InsertAtTop(&sprite)?;
+        normal.SetOpacity(0.)?;
+        let children = normal.Children()?;
+        self._target.SetRoot(&stage)?;
+        if let Err(e) = children.InsertAtTop(&self.root) {
+            self._target.SetRoot(&self.root)?;
+            return Err(e);
+        }
+        Ok(WelcomeLayer { surface, sprite, normal })
+    }
+
+    pub fn end_welcome(&self, layer: WelcomeLayer) -> Result<()> {
+        layer.normal.SetOpacity(1.)?;
+        layer.sprite.SetOpacity(0.)?;
+        layer.normal.Children()?.Remove(&self.root)?;
+        self._target.SetRoot(&self.root)
+    }
+
     pub fn new(dev: &RenderDevice, hwnd: HWND) -> Result<Self> {
         Self::build(dev, hwnd, true)
     }
@@ -693,6 +739,31 @@ mod tests {
     }
 
     const RED: Rgba = Rgba(255, 0, 0, 255);
+
+    #[test]
+    #[ignore = "briefly shows an independent no-activate test window"]
+    fn live_welcome_returns_the_original_island() {
+        let (stage, mut visual) = Stage::new();
+        let size = Vector2 { x: W as f32, y: H as f32 };
+        let theme = solid(Rgba(0, 0, 0, 255));
+        visual.set_theme(&theme).unwrap();
+        visual.set_shape(size, Vector2::default(), 12., None, 0., false).unwrap();
+        let cache = crate::ui::painter::TextCache::default();
+        for (text, scale) in [("hello", 1.), ("hello Akhilesh", 1.5)] {
+            let layer = visual.begin_welcome(&stage.dev, size).unwrap();
+            let cfg = crate::config::IslandCfg { greeting: text.into(), ..Default::default() };
+            let greeting = crate::welcome::Greeting::new(&cfg);
+            for t in [0., 0.35, 1., 1.75, 2.12, 2.5, 2.68] {
+                crate::ui::painter::draw_on(&layer.surface, &stage.dev.dwrite, &cache, &theme, scale, |p| {
+                    greeting.draw(p, t, RectF { x: (size.x / scale - 160.) / 2., y: 0., w: 160., h: 30. }, &cfg, theme.tint);
+                }).unwrap();
+                layer.blend(crate::welcome::reveal(t)).unwrap();
+                wait(20);
+            }
+            visual.end_welcome(layer).unwrap();
+            assert_eq!(visual._target.Root().unwrap(), visual.root.cast::<windows::UI::Composition::Visual>().unwrap());
+        }
+    }
 
     #[test]
     #[ignore = "shows a window and reads its pixels"]

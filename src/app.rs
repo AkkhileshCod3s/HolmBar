@@ -58,6 +58,7 @@ const HOVER_ALPHA: u8 = 0x1C;
 const TIMER_COLLAPSE: usize = 1;
 const TIMER_POLL: usize = 2;
 const TIMER_PETS: usize = 16;
+const TIMER_WELCOME_LIMIT: usize = 17;
 const TIMER_POPUP: usize = 3;
 /// Twice a second while the open panel shows something that moves (seek bar, lyrics).
 const TIMER_TICK: usize = 4;
@@ -132,6 +133,7 @@ const FADE_IN_MS: i64 = 160;
 const FADE_IN_DELAY_MS: i64 = 90;
 
 pub struct App {
+    welcome: Option<crate::welcome::Playback>,
     pub cfg: ConfigHolder,
     config_text: String,
     tx: EventSender,
@@ -525,6 +527,7 @@ impl App {
             hits: Vec::new(),
             hover: Default::default(),
             glide: Default::default(),
+            welcome: None,
             frames: None,
             last_frame: None,
             glide_drawn: 0.0,
@@ -572,8 +575,12 @@ impl App {
         app.presence = app.compute_presence();
         app.place(app.rest_size(), false)?;
         app.redraw();
-        app.apply_visibility();
         app.update_sources();
+        crate::welcome::register(hwnd);
+        if app.cfg.current.island.welcome {
+            app.start_welcome();
+        }
+        app.apply_visibility();
         popup::osd::watch();
         app.tell_tabs();
         crate::shelf::drop::accept(hwnd, app.tx.clone());
@@ -1027,6 +1034,9 @@ impl App {
     /// the island springs to its new size and place inside it. The window
     /// moves only for another monitor or island settings.
     pub fn place(&mut self, size: SizeClass, animate: bool) -> Result<()> {
+        if size.is_popup() || size == SizeClass::Expanded {
+            self.stop_welcome();
+        }
         let island = &self.cfg.current.island;
         let scale = self.monitor.scale;
         let area = self.island_area();
@@ -1942,6 +1952,9 @@ impl App {
     /// while the island is visible.
     fn apply_visibility(&mut self) {
         let show = !self.paused && self.presence != Presence::Hidden;
+        if !show || self.pets.fullscreen {
+            self.stop_welcome();
+        }
         self.update_volume_keys();
         if !self.cfg.current.island.pets {
             self.pets.clear();
@@ -1957,6 +1970,66 @@ impl App {
         for p in self.panels.iter_mut() {
             p.on_visibility(show);
         }
+    }
+
+    fn start_welcome(&mut self) {
+        self.stop_welcome();
+        if self.paused || self.pets.fullscreen || self.presence.blocks_island()
+            || self.size.is_popup() || self.size == SizeClass::Expanded
+            || !crate::ui::hover::animations_on() || monitors::game_holds_screen()
+        {
+            return;
+        }
+        let size = Vector2 {
+            x: self.window_rect.width() as f32,
+            y: (110. * self.monitor.scale).ceil().min(self.window_rect.height() as f32),
+        };
+        let Ok(layer) = self.visual.begin_welcome(&self.dev, size) else { return };
+        // If a frame message is lost during a nested Windows message loop,
+        // never leave the live notch hidden.
+        unsafe { SetTimer(Some(self.hwnd()), TIMER_WELCOME_LIMIT, 3100, None); }
+        self.welcome = Some(crate::welcome::Playback {
+            layer,
+            greeting: crate::welcome::Greeting::new(&self.cfg.current.island),
+            frames: crate::ui::glide::Frames::start(self.hwnd().0 as isize, crate::events::WM_WELCOME_FRAME),
+            start: None,
+        });
+        self.update_foreground_watch();
+    }
+
+    fn stop_welcome(&mut self) {
+        if let Some(play) = self.welcome.take() {
+            unsafe { let _ = KillTimer(Some(self.hwnd()), TIMER_WELCOME_LIMIT); }
+            if let Err(e) = self.visual.end_welcome(play.layer) {
+                log::debug(&format!("welcome layer: {e}"));
+            }
+            self.update_foreground_watch();
+        }
+    }
+
+    fn draw_welcome(&mut self) -> Result<()> {
+        let Some(play) = &mut self.welcome else { return Ok(()) };
+        let t = play.start.get_or_insert_with(std::time::Instant::now).elapsed().as_secs_f32();
+        if t >= crate::welcome::END || self.pets.fullscreen || self.paused {
+            self.stop_welcome();
+            return Ok(());
+        }
+        let scale = self.monitor.scale;
+        let cfg = &self.cfg.current;
+        let target = self.target_rect;
+        let rest = RectF {
+            x: (target.left - self.window_rect.left) as f32 / scale,
+            y: (target.top - self.window_rect.top) as f32 / scale,
+            w: target.width() as f32 / scale,
+            h: target.height() as f32 / scale,
+        };
+        let theme = cfg.active_theme();
+        draw_on(&play.layer.surface, &self.dev.dwrite, &self.text, theme, scale, |p| {
+            play.greeting.draw(p, t, rest, &cfg.island, theme.tint);
+        })?;
+        play.layer.blend(crate::welcome::reveal(t))?;
+        play.frames.done();
+        Ok(())
     }
 
     fn pet_timer(&mut self) {
@@ -2044,6 +2117,7 @@ impl App {
     }
 
     fn refresh_monitor(&mut self) {
+        self.stop_welcome();
         self.monitor_count = monitors::enumerate().len();
         if let Some(m) = choose_monitor(&self.cfg.current) {
             self.monitor = m;
@@ -2063,7 +2137,7 @@ impl App {
     /// Foreground hooks run only when something depends on them.
     fn update_foreground_watch(&self) {
         let i = &self.cfg.current.island;
-        if i.eyes || i.pets || i.hide_in_fullscreen || i.fullscreen_clock || i.dodge != Dodge::Off || taskbar::enabled() {
+        if self.welcome.is_some() || i.eyes || i.pets || i.hide_in_fullscreen || i.fullscreen_clock || i.dodge != Dodge::Off || taskbar::enabled() {
             foreground::start(self.hwnd());
         } else {
             foreground::stop();
@@ -2081,6 +2155,9 @@ impl App {
     fn on_foreground(&mut self) {
         let was_full = self.pets.fullscreen;
         let new = self.compute_presence();
+        if self.pets.fullscreen {
+            self.stop_welcome();
+        }
         if (self.cfg.current.island.pets || self.cfg.current.island.eyes) && was_full != self.pets.fullscreen {
             self.pet_timer();
             if self.size == SizeClass::Idle {
@@ -2123,6 +2200,7 @@ impl App {
     /// Cursor poll: hover dwell opens the island; follows the cursor across
     /// monitors while closed; collapses if the cursor left without a leave event.
     fn on_poll(&mut self) {
+        if self.welcome.is_some() { return; }
         let mut pt = POINT::default();
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
             return;
@@ -2320,6 +2398,9 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_SETTINGCHANGE => {
+                if self.welcome.is_some() && !crate::ui::hover::animations_on() {
+                    self.stop_welcome();
+                }
                 // Transparency effects switched on/off: glass or dense tint.
                 self.set_island_theme();
                 // The colours changed (the accent too): look again in a moment.
@@ -2437,6 +2518,19 @@ impl App {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_ACCENT);
                 }
                 self.follow_windows_accent();
+                Some(LRESULT(0))
+            }
+            crate::events::WM_WELCOME => {
+                // Read the greeting saved just before Preview, ahead of the file watcher.
+                self.reload_config();
+                self.compute_presence();
+                self.start_welcome();
+                Some(LRESULT(0))
+            }
+            crate::events::WM_WELCOME_FRAME => {
+                if self.draw_welcome().is_err() {
+                    self.stop_welcome();
+                }
                 Some(LRESULT(0))
             }
             WM_APP_FRAME => {
@@ -2741,6 +2835,10 @@ impl App {
                 if self.tab_drag.is_none() && self.bar_drag.is_none() && !self.cursor_inside() && !self.panels[self.active].holds_open() {
                     self.collapse();
                 }
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_WELCOME_LIMIT => {
+                self.stop_welcome();
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_PETS => {
