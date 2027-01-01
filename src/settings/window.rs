@@ -508,7 +508,10 @@ impl Win {
                 }
             }
             WM_MOUSEMOVE if self.view.drag.is_some() => self.on_drag(self.dip(lparam).0),
-            WM_LBUTTONUP if self.view.drag.is_some() => self.on_drag_end(),
+            WM_LBUTTONUP if self.view.drag.is_some() => {
+                self.on_drag(self.dip(lparam).0);
+                self.on_drag_end();
+            }
             WM_MOUSEMOVE => self.on_hover(self.dip(lparam), wparam.0 & MK_LBUTTON != 0),
             WM_LBUTTONUP => {
                 if self.view.ptr.down {
@@ -1081,36 +1084,47 @@ impl View {
     fn draw_preview(&self, p: &mut Painter, r: RectF) {
         widgets::card(p, r);
         let theme = self.cfg.active_theme();
-        let isl = &self.cfg.island;
+        // Preview a drag without rewriting the config on every mouse move.
+        let mut preview = self.cfg.island.clone();
+        if let Some((row, _, v)) = self.drag {
+            if let Some(("island", key, ..)) = self.slider_of(row) {
+                match key {
+                    "collapsed_w" => preview.collapsed_w = v,
+                    "collapsed_h" => preview.collapsed_h = v,
+                    "expanded_w" => preview.expanded_w = v,
+                    "expanded_h" => preview.expanded_h = v,
+                    "radius_collapsed" => preview.radius_collapsed = v,
+                    "radius_expanded" => preview.radius_expanded = v,
+                    "clock_size" => preview.clock_size = v,
+                    "top_offset" => preview.top_offset = v,
+                    _ => {}
+                }
+            }
+        }
+        let isl = &preview;
+        let gap = if isl.shape == crate::config::Shape::Floating { isl.top_offset } else { 0. };
         let fill = Rgba(theme.tint.0, theme.tint.1, theme.tint.2, theme.tint.3.max(0xC0));
-        let cw = (if isl.time_on_taskbar() {
-            crate::eyes::NO_CLOCK_WIDTH
-        } else if isl.eyes {
-            220.
-        } else {
-            isl.collapsed_w
-        })
-        .min(r.w / 2.0 - 40.0);
-        let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y: r.y + r.h / 2.0 - isl.collapsed_h / 2.0, w: cw, h: isl.collapsed_h };
-        let radius = isl.radius_collapsed.min(closed.h / 2.0);
+        use crate::layout::{SizeClass, corner_radius, island_size_dip, shoulder_dip};
+        let (w, h) = island_size_dip(isl, SizeClass::Idle);
+        let cw = (w - 2. * shoulder_dip(isl, SizeClass::Idle)).min(r.w / 2.0 - 40.0);
+        let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y: r.y + (r.h - h) / 2. + gap * 0.5, w: cw, h };
+        let radius = corner_radius(isl, SizeClass::Idle, 1.);
         p.round_rect(closed, radius, if isl.solid { Rgba(fill.0, fill.1, fill.2, 255) } else { fill });
         p.round_rect_stroke(closed, radius, 1., faint(88));
         if isl.eyes {
             let mut eyes = crate::eyes::Eyes::default();
             eyes.update(150, 0., 0.);
             eyes.draw(p, closed, crate::eyes::color(&isl.eye_color), theme.tint);
-            if !isl.time_on_taskbar() {
-                p.text(
-                    "10:08",
-                    crate::eyes::clock(closed, isl.time_position == "left"),
-                    &TextStyle { size: 12., weight: 600, color: theme.text, align: Align::Center, ..Default::default() },
-                );
-            }
         } else {
             p.circle(closed.x + closed.w - 18.0, closed.y + closed.h / 2.0, 3.5, theme.accent);
         }
-        let k = (r.h - 24.0) / isl.expanded_h;
-        let open = RectF { w: isl.expanded_w * k, h: isl.expanded_h * k, x: r.x + r.w * 0.72 - isl.expanded_w * k / 2.0, y: r.y + 12.0 };
+        if !isl.time_on_taskbar() {
+            let clock = if isl.eyes { crate::eyes::clock(closed, isl.time_position == "left") } else { closed };
+            p.text("10:08", clock, &TextStyle { size: 12. * isl.clock_scale(), weight: 600, color: theme.text, align: Align::Center, ..Default::default() });
+        }
+        // A fixed reference scale lets both open dimensions change independently.
+        let k = ((r.h - 16.) / 400.).min((r.w * 0.5 - 24.) / 800.);
+        let open = RectF { w: isl.expanded_w * k, h: isl.expanded_h * k, x: r.x + r.w * 0.75 - isl.expanded_w * k / 2.0, y: r.y + (r.h - isl.expanded_h * k) / 2. + gap * k };
         p.round_rect(open, isl.radius_expanded * k, fill);
         p.round_rect_stroke(open, isl.radius_expanded * k, 1., faint(88));
         let st = TextStyle { size: 11.0, align: Align::Center, ..TextStyle::default() };

@@ -101,23 +101,25 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
     match size {
         SizeClass::Slim => (cfg.slim_w, cfg.slim_h.clamp(SLIM_H_MIN, SLIM_H_MAX)),
         SizeClass::Idle => {
-            let extra = if cfg.pets && cfg.pet_location != "taskbar" { 48.0 } else { 0.0 };
+            // Preserve the compact idle proportions at the default settings.
+            // Scale the clock space independently of fixed eye and pet lanes.
+            let width = cfg.collapsed_w / crate::config::DEFAULT_CLOSED_W;
+            let height = cfg.collapsed_h / crate::config::DEFAULT_CLOSED_H;
             let scale = cfg.clock_scale();
-            let shoulders = 2.0 * shoulder_dip(cfg, size);
-            if cfg.eyes {
-                let lanes = if extra > 0. { 100. } else { 0. };
-                let body = if cfg.time_on_taskbar() { crate::eyes::NO_CLOCK_WIDTH } else { 54. + 166. * scale.max(1.) };
-                return (body + lanes + shoulders, (IDLE_HEIGHT * scale.max(1.)).min(cfg.expanded_h));
-            }
-            if scale <= 1.0 {
-                ((IDLE_WIDTH + shoulders).min(cfg.collapsed_w) + extra, IDLE_HEIGHT.min(cfg.collapsed_h))
+            let body = if cfg.time_on_taskbar() {
+                crate::eyes::NO_CLOCK_WIDTH * width
+            } else if cfg.eyes {
+                54.0 + 166.0 * scale * width
             } else {
-                // Scaled idle clock (#62) is allowed to grow past the default collapsed size,
-                // while staying within the open island's bounds.
-                let w = (IDLE_WIDTH * scale + shoulders + extra).min(cfg.expanded_w.max(OPEN_WIDTH_MIN));
-                let h = (IDLE_HEIGHT * scale).min(cfg.expanded_h);
-                (w, h)
-            }
+                IDLE_WIDTH * scale * width
+            };
+            let lanes = match (cfg.pets && cfg.pet_location != "taskbar", cfg.eyes) {
+                (true, true) => 100.0,
+                (true, false) => 48.0,
+                _ => 0.0,
+            };
+            let w = body + lanes + 2.0 * shoulder_dip(cfg, size);
+            (w.min(cfg.expanded_w.max(OPEN_WIDTH_MIN)), (IDLE_HEIGHT * scale * height).min(cfg.expanded_h))
         }
         SizeClass::Collapsed => (cfg.collapsed_w, cfg.collapsed_h),
         SizeClass::Music => ((cfg.collapsed_w + MUSIC_TITLE_W).min(cfg.expanded_w.max(OPEN_WIDTH_MIN)), cfg.collapsed_h),
@@ -274,7 +276,26 @@ mod tests {
         assert_eq!(island_size_dip(&floating, SizeClass::Idle), (148.0, 30.0));
         assert_eq!(island_size_dip(&IslandCfg::default(), SizeClass::Idle), (172.0, 30.0));
         let small = IslandCfg { collapsed_w: 140.0, collapsed_h: 26.0, ..floating };
-        assert_eq!(island_size_dip(&small, SizeClass::Idle), (140.0, 26.0));
+        let (w, h) = island_size_dip(&small, SizeClass::Idle);
+        assert!(w <= small.collapsed_w && h <= small.collapsed_h);
+    }
+
+    #[test]
+    fn closed_controls_resize_idle_with_eyes_pets_and_large_clock() {
+        for (eyes, position) in [(false, "right"), (true, "left"), (true, "off")] {
+            for pets in [false, true] {
+                for clock_size in [100., 110., 150.] {
+                    let cfg = IslandCfg {
+                        collapsed_w: 188., collapsed_h: 29., eyes, pets, clock_size,
+                        time_position: position.into(), ..IslandCfg::default()
+                    };
+                    let idle = |c: &IslandCfg| island_size_dip(c, SizeClass::Idle);
+                    let (w, h) = idle(&cfg);
+                    assert!(idle(&IslandCfg { collapsed_w: 190., ..cfg.clone() }).0 > w);
+                    assert!(idle(&IslandCfg { collapsed_h: 30., ..cfg }).1 > h);
+                }
+            }
+        }
     }
 
     #[test]

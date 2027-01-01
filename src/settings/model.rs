@@ -748,6 +748,21 @@ mod tests {
     use crate::settings::edit::{set_value, toml_string};
 
     #[test]
+    fn slider_positions_round_trip_through_config() {
+        for page in pages() {
+            for row in page.rows {
+                let Control::Slider { table, key, min, max, step, get, .. } = row.control else { continue };
+                for frac in [0., 0.5, 1.] {
+                    let v = slider_value(frac, min, max, step);
+                    let text = set_value("", table, key, &slider_toml(v, step));
+                    let cfg = crate::config::parse(&text).unwrap();
+                    assert!((get(&cfg) - v).abs() < 0.01, "{table}.{key}: {v} became {}", get(&cfg));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn every_row_writes_a_key_the_config_accepts() {
         let c = Config::default();
         for page in pages() {
