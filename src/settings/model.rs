@@ -698,6 +698,30 @@ pub fn pages() -> Vec<Page> {
             ],
         },
         Page {
+            title: "Widgets",
+            glyph: '\u{E8A9}',
+            subtitle: "Drag a widget by its title and resize it from any edge",
+            colour: Rgba(50, 154, 215, 255),
+            rows: vec![
+                row("Desktop widgets", "Hide all widgets without losing their layouts.", toggle("widgets", "desktop", |c| c.widgets.desktop)),
+                row("Local clock", "Uses your Windows time zone.", toggle("widgets", "local_clock", |c| c.widgets.local_clock)).apart(),
+                row("World clock", "Use the arrows to change cities.", toggle("widgets", "world_clock", |c| c.widgets.world_clock)),
+                row("Weather", "Enter a city on the widget to get forecasts from Open-Meteo.", toggle("widgets", "weather", |c| c.widgets.weather)),
+                row("Temperature", "Shared with the notch weather tab.", Control::Choice {
+                    table: "widgets", key: "units",
+                    options: &[("auto", k!("Auto")), ("celsius", "°C"), ("fahrenheit", "°F")],
+                    get: |c| c.widgets.units.name(),
+                }),
+                row("Quick access", "Choose or drop up to four apps or shortcuts.", toggle("widgets", "launcher", |c| c.widgets.launcher)).apart(),
+                row("Quick note", "Saves automatically on this PC.", toggle("widgets", "quick_note", |c| c.widgets.quick_note)),
+                row("Stopwatch", "Start, pause, resume and reset.", toggle("widgets", "stopwatch", |c| c.widgets.stopwatch)),
+                row("Calendar", "Browse months and jump back to today.", toggle("widgets", "month", |c| c.widgets.month)),
+                row("System stats", "Live processor and memory usage.", toggle("widgets", "stats", |c| c.widgets.stats)).apart(),
+                row("Battery", "Charge level and power status.", toggle("widgets", "power", |c| c.widgets.power)),
+                row("Uptime", "Time since Windows started.", toggle("widgets", "uptime", |c| c.widgets.uptime)),
+            ],
+        },
+        Page {
             title: "Pets", glyph: '\u{E899}', subtitle: "Animated companions for your clock and taskbar",
             colour: Rgba(0xFF, 0xB5, 0x78, 255),
             rows: vec![

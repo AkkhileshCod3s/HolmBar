@@ -594,6 +594,7 @@ impl App {
             Some(Finished::Not) => app.push_popup(PopupKind::Error(tr("The update couldn't be put in place. Nothing has changed.").into())),
             None => {}
         }
+        crate::widgets::desktop::sync(&app.dev, &app.cfg.current);
         Ok(app)
     }
 
@@ -1906,6 +1907,7 @@ impl App {
     }
 
     fn apply_config(&mut self) {
+        crate::widgets::desktop::sync(&self.dev, &self.cfg.current);
         // Settings may have switched it already; the words are drawn again below.
         if crate::i18n::apply(&self.cfg.current.general.language) {
             // Changed in the file: an open Settings window follows too.
@@ -2999,6 +3001,7 @@ impl App {
 
 impl Drop for App {
     fn drop(&mut self) {
+        crate::widgets::desktop::shutdown();
         crate::voice::downloads::shutdown();
         taskbar::shutdown();
         tools::convert::end();

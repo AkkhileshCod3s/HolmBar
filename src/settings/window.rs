@@ -1743,6 +1743,18 @@ mod tests {
     }
 
     #[test]
+    fn widgets_can_be_switched_individually_from_settings() {
+        let mut page = view("Widgets", Pointer::default());
+        let mut hits = drawn("widget-settings", &mut page);
+        page.scroll = 10000.;
+        page.clamp_scroll();
+        hits.extend(drawn("widget-settings-end", &mut page));
+        for key in ["desktop", "weather", "local_clock", "world_clock", "launcher", "quick_note", "stats", "month", "power", "uptime", "stopwatch"] {
+            assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Toggle("widgets", k, _) if *k == key)), "{key}");
+        }
+    }
+
+    #[test]
     fn welcome_controls_are_reachable_and_separate_from_eye_color() {
         let mut page = view("Appearance", Pointer::default());
         page.scroll = 10000.;

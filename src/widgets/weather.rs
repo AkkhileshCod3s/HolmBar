@@ -129,7 +129,7 @@ fn parse_report(place: Place, v: &Value) -> Option<Report> {
     Some(Report { place: place.name, country: place.country, now: num(now, "temperature_2m")?, feels: num(now, "apparent_temperature")?, sky, words, is_day, days })
 }
 
-fn look_up(asked: &str) -> windows::core::Result<Result<Report, Trouble>> {
+pub(super) fn look_up(asked: &str) -> windows::core::Result<Result<Report, Trouble>> {
     let net = Net::new()?;
     let find = format!("https://geocoding-api.open-meteo.com/v1/search?name={}&count=1&language=en&format=json", url_encode(asked));
     let Some(found) = net.json(&find)? else { return Ok(Err(Trouble::Offline)) };

@@ -847,12 +847,34 @@ impl TempUnit {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Default)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct WidgetsCfg {
+    pub desktop: bool,
+    pub local_clock: bool,
+    pub world_clock: bool,
+    pub weather: bool,
+    pub launcher: bool,
+    pub stats: bool,
+    pub quick_note: bool,
+    pub stopwatch: bool,
+    pub month: bool,
+    pub power: bool,
+    pub uptime: bool,
     /// The town whose weather to show; none is asked for while empty.
     pub place: String,
     pub units: TempUnit,
+}
+
+impl Default for WidgetsCfg {
+    fn default() -> Self {
+        Self {
+            desktop: false, local_clock: true, stats: true,
+            world_clock: false, weather: false, launcher: false, quick_note: false,
+            stopwatch: false, month: false, power: false, uptime: false,
+            place: String::new(), units: TempUnit::default(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize, Default)]
