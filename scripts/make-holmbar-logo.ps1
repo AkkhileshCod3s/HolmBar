@@ -5,22 +5,40 @@ Add-Type -AssemblyName System.Drawing
 $source = [Drawing.Bitmap]::new((Join-Path (Split-Path $PSScriptRoot) 'docs\brand\mascot.png'))
 # Square viewBox around the supplied artwork, excluding the outer black canvas.
 $view = [Drawing.Rectangle]::new(528,243,480,480)
+$outline = [Drawing.Bitmap]::new(480,480)
 $mask = [Drawing.Bitmap]::new(480,480)
 for ($y=0; $y -lt 480; $y++) {
     for ($x=0; $x -lt 480; $x++) {
         $v = $source.GetPixel($x+$view.X,$y+$view.Y).G
         $a = [Math]::Clamp([int](($v-60)*255/180),0,255)
+        if ($a -gt 60) { $outline.SetPixel($x,$y,[Drawing.Color]::FromArgb($a,0,0,0)) }
         $mask.SetPixel($x,$y,[Drawing.Color]::FromArgb($a,255,255,255))
     }
 }
 $source.Dispose()
+# Windows uses the same icon on both backgrounds. Keep a dark visor and
+# a narrow outline around the white mark, leaving the canvas transparent.
+$icon = [Drawing.Bitmap]::new(480,480)
+$ink = [Drawing.Graphics]::FromImage($icon)
+foreach ($angle in 0..31) {
+    $rad = $angle * [Math]::PI / 16
+    $ink.DrawImageUnscaled($outline,[int](9*[Math]::Cos($rad)),[int](9*[Math]::Sin($rad)))
+}
+$visor = [Drawing.Point[]]@(
+    '40,260','105,200','330,145','390,175','413,201','423,245','398,307',
+    '295,352','130,375','40,330' | ForEach-Object { [Drawing.PointConverter]::new().ConvertFromInvariantString($_) }
+)
+$ink.FillPolygon([Drawing.Brushes]::Black,$visor)
+$ink.DrawImageUnscaled($mask,0,0)
+$ink.Dispose()
+$outline.Dispose()
 function Get-MascotPng([int]$size,[string]$variant='tile') {
     $b=[Drawing.Bitmap]::new($size,$size)
     $g=[Drawing.Graphics]::FromImage($b)
     $g.InterpolationMode='HighQualityBicubic'
     $g.PixelOffsetMode='Half'
-    if ($variant -eq 'tile') { $g.Clear([Drawing.Color]::Black) }
-    $g.DrawImage($mask,0,0,$size,$size)
+    $art = if ($variant -eq 'tile') { $icon } else { $mask }
+    $g.DrawImage($art,0,0,$size,$size)
     $g.Dispose()
     if ($variant -eq 'light') {
         for ($y=0;$y -lt $size;$y++) {
@@ -83,4 +101,5 @@ foreach ($variant in 'tile','dark','light') {
     $svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480"><image width="480" height="480" href="data:image/png;base64,'+$raw+'"/></svg>'
     Write-Asset "docs/brand/$name.svg" ([Text.Encoding]::UTF8.GetBytes($svg))
 }
+$icon.Dispose()
 $mask.Dispose()
