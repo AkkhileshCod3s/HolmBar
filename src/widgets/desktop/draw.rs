@@ -86,10 +86,8 @@ impl Model {
         self.hits.clear();
         let (fg, muted, accent) = (p.theme.text, p.theme.subtext, p.theme.accent);
         let (_, title, icon) = self.kind.info();
-        if p.theme.backdrop != crate::config::Backdrop::Liquid {
-            p.round_rect(rect(0., 0., w, h), 16., p.theme.tint);
-            p.round_rect_stroke(rect(0.5, 0.5, w - 1., h - 1.), 16., 1., tint(fg, 35));
-        }
+        p.round_rect(rect(0., 0., w, h), 16., p.theme.tint);
+        p.round_rect_stroke(rect(0.5, 0.5, w - 1., h - 1.), 16., 1., tint(fg, 35));
         p.icon(icon, rect(14., 10., 20., 20.), 15., accent);
         label(p, title, rect(40., 7., w - 60., 26.), 13., 600, fg, Align::Left);
         if let Some(e) = self.error {

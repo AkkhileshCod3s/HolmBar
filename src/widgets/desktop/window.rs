@@ -1,19 +1,19 @@
 use super::*;
-use crate::config::{Backdrop, Config, Rgba, Theme};
+use crate::config::{Config, Rgba, Theme};
 use crate::layout::RectI;
 use crate::render::device::RenderDevice;
 use crate::ui::painter::{TextCache, draw_on};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use windows::Foundation::Numerics::Vector2;
-use crate::render::island::IslandVisual;
+use windows::UI::Composition::{CompositionDrawingSurface, Desktop::DesktopWindowTarget, SpriteVisual};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
-use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::{LibraryLoader::GetModuleHandleW, WinRT::Composition::ICompositorDesktopInterop};
 use windows::Win32::UI::{
     HiDpi::GetDpiForWindow,
     Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, VIRTUAL_KEY, VK_ESCAPE},
     WindowsAndMessaging::*,
 };
-use windows::core::{HSTRING, Result, w};
+use windows::core::{HSTRING, Interface, Result, w};
 
 const CLASS: windows::core::PCWSTR = w!("HolmbarDesktopWidget");
 const TICK: usize = 1;
@@ -26,7 +26,9 @@ thread_local! {
 struct Card {
     hwnd: HWND,
     dev: RenderDevice,
-    visual: IslandVisual,
+    _target: DesktopWindowTarget,
+    sprite: SpriteVisual,
+    surface: CompositionDrawingSurface,
     cache: TextCache,
     model: Model,
     theme: Theme,
@@ -38,10 +40,6 @@ struct Card {
 
 fn palette(cfg: &Config) -> Theme {
     let mut t = cfg.active_theme().clone();
-    if t.backdrop == Backdrop::Liquid {
-        return t;
-    }
-    t.backdrop = Backdrop::Solid;
     let light = match cfg.general.panel_theme.as_str() {
         "light" => true,
         "dark" => false,
@@ -97,9 +95,7 @@ pub fn sync(dev: &RenderDevice, cfg: &Config) {
         } else {
             existing.push(kind);
             card.model.units = cfg.widgets.units;
-            if card.theme != theme && card.visual.set_theme(&theme).is_ok() {
-                card.theme = theme.clone();
-            }
+            card.theme = theme.clone();
             card.paint();
         }
     }
@@ -219,12 +215,16 @@ impl Card {
             )?
         };
         let result = (|| -> Result<Card> {
-            let mut visual = IslandVisual::beneath(dev, hwnd)?;
-            visual.set_theme(&theme)?;
+            let interop: ICompositorDesktopInterop = dev.compositor.cast()?;
+            let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, false)? };
+            let sprite = dev.compositor.CreateSpriteVisual()?;
+            target.SetRoot(&sprite)?;
             let mut card = Card {
                 hwnd,
                 dev: dev.clone(),
-                visual,
+                _target: target,
+                sprite,
+                surface: dev.create_surface(1., 1.)?,
                 cache: Default::default(),
                 model: Model::new(kind, saved, &cfg.widgets),
                 theme,
@@ -262,8 +262,9 @@ impl Card {
         }
         let (w, h) = (r.right.max(1), r.bottom.max(1));
         if self.pixels != (w, h) {
-            self.visual.resize_content(&self.dev, w as f32, h as f32)?;
-            self.visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2::default(), 16. * self.scale, None, 0., false)?;
+            self.surface = self.dev.create_surface(w as f32, h as f32)?;
+            self.sprite.SetBrush(&self.dev.compositor.CreateSurfaceBrushWithSurface(&self.surface)?)?;
+            self.sprite.SetSize(Vector2 { x: w as f32, y: h as f32 })?;
             self.pixels = (w, h);
         }
         Ok(())
@@ -271,7 +272,7 @@ impl Card {
     fn paint(&mut self) {
         let (w, h) = self.pixels;
         let scale = self.scale;
-        let _ = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.cache, &self.theme, scale, |p| {
+        let _ = draw_on(&self.surface, &self.dev.dwrite, &self.cache, &self.theme, scale, |p| {
             self.model.draw(p, w as f32 / scale, h as f32 / scale)
         });
     }
@@ -473,19 +474,6 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
 mod tests {
     use super::*;
     #[test]
-    fn glass_follows_the_surface_theme_independently_of_settings() {
-        for name in ["black", "light", "ocean"] {
-            let cfg = crate::config::parse(&format!("theme='{name}'\n[general]\npanel_theme='dark'\n[island]\nliquid_glass=true\nopacity=65")).unwrap();
-            assert_eq!(palette(&cfg), *cfg.active_theme());
-            assert_eq!(palette(&cfg).backdrop, Backdrop::Liquid);
-            assert_eq!(cfg.general.panel_theme, "dark");
-            assert_eq!(cfg.active_theme().opacity(), 65.);
-        }
-        let normal = crate::config::parse("theme='black'\n[general]\npanel_theme='light'").unwrap();
-        assert_eq!(normal.active_theme().backdrop, Backdrop::Solid);
-        assert_eq!(palette(&normal).tint, Rgba(252, 252, 253, 255));
-    }
-    #[test]
     fn resize_drag_and_content_are_distinct() {
         assert_eq!(hit(100., 16., 250., 185.), HTCAPTION);
         assert_eq!(hit(100., 120., 250., 185.), HTCLIENT);
@@ -516,10 +504,6 @@ mod tests {
         cfg.widgets.quick_note = true;
         sync(&dev, &cfg);
         assert_eq!(snapshot().len(), 4);
-        let mut glass = crate::config::parse("theme='ocean'\n[island]\nliquid_glass=true").unwrap();
-        glass.widgets = cfg.widgets.clone();
-        sync(&dev, &glass);
-        assert!(snapshot().iter().all(|c| c.borrow().theme == *glass.active_theme()));
         for card in snapshot() {
             let hwnd = card.borrow().hwnd;
             unsafe {
@@ -552,8 +536,6 @@ mod tests {
                 assert_eq!(Saved::read(&kind.file()).note, "test note");
             }
         }
-        sync(&dev, &cfg);
-        assert!(snapshot().iter().all(|c| c.borrow().theme == palette(&cfg)));
         cfg.widgets.stats = false;
         sync(&dev, &cfg);
         assert_eq!(snapshot().len(), 3);

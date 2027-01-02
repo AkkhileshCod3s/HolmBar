@@ -96,8 +96,6 @@ pub enum Backdrop {
     #[default]
     Glass,
     Solid,
-    #[serde(skip)]
-    Liquid,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
@@ -174,7 +172,9 @@ pub struct IslandCfg {
     /// How solid the island and the dock are, in percent, whatever the theme
     /// says (#150). Not there: as the theme has it.
     pub opacity: Option<f32>,
-    pub liquid_glass: bool,
+    // Accept the retired 1.0.12 key without rejecting the user's other settings.
+    #[serde(rename = "liquid_glass")]
+    pub _retired_glass: serde::de::IgnoredAny,
     /// The closed island stays a thin line while music plays too.
     pub music_line: bool,
     /// While music plays, the closed island is wider and shows the song's
@@ -238,7 +238,7 @@ impl Default for IslandCfg {
             slim_h: 6.0,
             solid: false,
             opacity: None,
-            liquid_glass: false,
+            _retired_glass: serde::de::IgnoredAny,
             music_line: false,
             music_title: false,
             reserve: false,
@@ -1117,11 +1117,6 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     if let Some(percent) = cfg.island.opacity {
         cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
     }
-    if cfg.island.liquid_glass {
-        for theme in cfg.themes.values_mut() {
-            theme.backdrop = Backdrop::Liquid;
-        }
-    }
     cfg.add_later_panels();
     Ok(cfg)
 }
@@ -1158,6 +1153,15 @@ impl ConfigHolder {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retired_glass_setting_preserves_the_rest_of_the_config() {
+        let base = "theme='ocean'\n[island]\neyes=true\nopacity=65\n";
+        for value in ["true", "false"] {
+            assert_eq!(parse(&format!("{base}liquid_glass={value}")).unwrap(), parse(base).unwrap());
+        }
+        assert!(parse(&format!("{base}liquid_glass_typo=true")).is_err());
+    }
 
     #[test]
     fn the_chosen_opacity_goes_for_every_theme_and_keeps_its_colours() {
