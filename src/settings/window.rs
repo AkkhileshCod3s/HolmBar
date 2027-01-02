@@ -1755,6 +1755,18 @@ mod tests {
     }
 
     #[test]
+    fn liquid_glass_switch_is_reachable_in_appearance() {
+        let mut page = view("Appearance", Pointer::default());
+        page.scroll = 375.;
+        page.clamp_scroll();
+        for current in [false, true] {
+            page.cfg.island.liquid_glass = current;
+            let hits = drawn("liquid-switch", &mut page);
+            assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Toggle("island", "liquid_glass", next) if *next != current)));
+        }
+    }
+
+    #[test]
     fn welcome_controls_are_reachable_and_separate_from_eye_color() {
         let mut page = view("Appearance", Pointer::default());
         page.scroll = 10000.;

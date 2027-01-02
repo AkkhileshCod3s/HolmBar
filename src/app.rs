@@ -1902,7 +1902,7 @@ impl App {
             Some(c) => crate::config::Theme { tint: crate::render::music_tint(theme.tint, c), ..theme },
             None => theme,
         };
-        if self.solid_now { solid_of(theme) } else { theme }
+        if self.solid_now && !self.cfg.current.island.liquid_glass { solid_of(theme) } else { theme }
     }
 
     fn set_island_theme(&mut self) {

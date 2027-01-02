@@ -96,6 +96,8 @@ pub enum Backdrop {
     #[default]
     Glass,
     Solid,
+    #[serde(skip)]
+    Liquid,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
@@ -172,6 +174,7 @@ pub struct IslandCfg {
     /// How solid the island and the dock are, in percent, whatever the theme
     /// says (#150). Not there: as the theme has it.
     pub opacity: Option<f32>,
+    pub liquid_glass: bool,
     /// The closed island stays a thin line while music plays too.
     pub music_line: bool,
     /// While music plays, the closed island is wider and shows the song's
@@ -235,6 +238,7 @@ impl Default for IslandCfg {
             slim_h: 6.0,
             solid: false,
             opacity: None,
+            liquid_glass: false,
             music_line: false,
             music_title: false,
             reserve: false,
@@ -1112,6 +1116,11 @@ pub fn parse(text: &str) -> Result<Config, ConfigError> {
     accent::apply(&mut cfg, text);
     if let Some(percent) = cfg.island.opacity {
         cfg.themes = cfg.themes.iter().map(|(name, t)| (name.clone(), t.with_opacity(percent))).collect();
+    }
+    if cfg.island.liquid_glass {
+        for theme in cfg.themes.values_mut() {
+            theme.backdrop = Backdrop::Liquid;
+        }
     }
     cfg.add_later_panels();
     Ok(cfg)

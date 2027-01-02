@@ -261,6 +261,7 @@ pub fn pages() -> Vec<Page> {
                     },
                 ),
                 row(k!("Theme"), k!("Colours of the island"), Control::Themes),
+                row("Liquid Glass", "Notch, dock and widgets sample nearby screen colours locally.", toggle("island", "liquid_glass", |c| c.island.liquid_glass)),
                 row(
                     k!("Windows accent colour"),
                     k!("Themes without an accent of their own use it, and follow when it changes"),
@@ -773,7 +774,7 @@ pub fn chosen_language(value: &str) -> &'static str {
 
 /// Is this theme a glass (see-through) one, for its preview card.
 pub fn is_glass(b: Backdrop) -> bool {
-    b == Backdrop::Glass
+    matches!(b, Backdrop::Glass | Backdrop::Liquid)
 }
 
 #[cfg(test)]
@@ -868,7 +869,7 @@ mod tests {
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..9, 9..12, 12..13]);
         // Eyes, theme, sizes and corners keep their own groups.
-        assert_eq!(cards_of("Appearance"), [0..4, 4..5, 5..9, 9..14, 14..17, 17..20]);
+        assert_eq!(cards_of("Appearance"), [0..4, 4..5, 5..10, 10..15, 15..18, 18..21]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2]);

@@ -42,6 +42,10 @@ pub struct IslandVisual {
     island: ContainerVisual,
     geometry: CompositionRoundedRectangleGeometry,
     backdrop: SpriteVisual,
+    lens: bool,
+    lens_shape: super::liquid::Shape,
+    device: RenderDevice,
+    rim: Option<super::liquid::Rim>,
     tint: SpriteVisual,
     content: SpriteVisual,
     pets: Option<(SpriteVisual, CompositionDrawingSurface, i32, i32)>,
@@ -282,6 +286,10 @@ impl IslandVisual {
             island,
             geometry,
             backdrop,
+            lens: false,
+            lens_shape: Default::default(),
+            device: dev.clone(),
+            rim: None,
             tint,
             content,
             pets: None,
@@ -334,9 +342,58 @@ impl IslandVisual {
         self.pace = pace.clamp(0.25, 4.0);
     }
 
+    fn update_rim(&mut self) -> Result<()> {
+        if !self.lens && self.rim.is_none() {
+            return Ok(());
+        }
+        let hwnd = HWND(self.hwnd as *mut _);
+        let mut shape = self.lens_shape;
+        shape.scale = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) }.max(96) as f32 / 96.;
+        if self.lens && self.rim.as_ref().is_some_and(|r| r.shape() == shape) {
+            return Ok(());
+        }
+        let kids = self.island.Children()?;
+        if let Some(old) = self.rim.take() {
+            kids.Remove(&old.layer)?;
+        }
+        if self.lens && shape.size.x.min(shape.size.y) >= 8. && shape.size.x * shape.size.y <= 4_194_304. {
+            let rim = super::liquid::Rim::new(&self.device, hwnd, shape, &self.root)?;
+            kids.InsertAbove(&rim.layer, &self.tint)?;
+            self.rim = Some(rim);
+        }
+        Ok(())
+    }
+
     pub fn set_theme(&mut self, t: &Theme) -> Result<()> {
+        if t.backdrop != Backdrop::Liquid && self.lens {
+            self.lens = false;
+            self.update_rim()?;
+        }
         let c = &self.dev_compositor;
+        self.backdrop.SetOpacity(1.)?;
         match t.backdrop {
+            Backdrop::Liquid => {
+                let mut ink = t.tint;
+                ink.3 = if t.chosen { (ink.3 as f32 * 0.67).round() as u8 } else { 120 };
+                let tint: CompositionBrush = c.CreateColorBrushWithColor(color(ink))?.cast()?;
+                let hwnd = HWND(self.hwnd as *mut _);
+                let host = if super::transparency_enabled() && super::liquid::enable_host(hwnd) {
+                    c.CreateHostBackdropBrush().and_then(|b| b.cast::<CompositionBrush>()).ok()
+                } else { None };
+                self.tint.SetBrush(&tint)?;
+                self.backdrop.SetOpacity(0.4)?;
+                self.backdrop.SetBrush(host.as_ref())?;
+                if let Some(back) = &host {
+                    self.shoulders.set_brushes(back, Some(&tint))?;
+                } else {
+                    self.shoulders.set_brushes(&tint, None)?;
+                }
+                // The edge lens also works without native transparency effects.
+                self.lens = true;
+                if let Err(e) = self.update_rim() {
+                    crate::log::debug(&format!("Liquid Glass unavailable: {e}"));
+                }
+            }
             // Transparency effects off: Windows would paint the blur as a flat
             // colour, so show the desktop through a denser tint instead.
             Backdrop::Glass if !super::transparency_enabled() => {
@@ -405,7 +462,11 @@ impl IslandVisual {
                 self.anchor.InsertVector3(&HSTRING::from("at"), off3)?;
             }
         }
+        self.lens_shape = super::liquid::Shape { size, offset, origin: geo_off, body: geo_size, radius, scale: 1. };
         self.shape_size = size;
+        if self.lens && let Err(e) = self.update_rim() {
+            crate::log::debug(&format!("Liquid Glass resize failed: {e}"));
+        }
         let c = &self.dev_compositor;
         if !animate {
             self.island.SetSize(size)?;
@@ -739,6 +800,93 @@ mod tests {
     }
 
     const RED: Rgba = Rgba(255, 0, 0, 255);
+
+    #[test]
+    #[ignore = "displays a test pattern and inspects its glass edge"]
+    fn live_lens_pattern() {
+        let (stage, mut v) = Stage::new();
+        let size = Vector2 { x: W as f32, y: H as f32 };
+        let bg = unsafe {
+            CreateWindowExW(
+                WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_NOREDIRECTIONBITMAP,
+                w!("Static"),
+                w!("Glass pattern"),
+                WS_POPUP,
+                0,
+                0,
+                W + 100,
+                H + 100,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap()
+        };
+        let mut pattern = IslandVisual::new(&stage.dev, bg).unwrap();
+        pattern.resize_content(&stage.dev, (W + 100) as f32, (H + 100) as f32).unwrap();
+        pattern.set_theme(&solid(RED)).unwrap();
+        pattern
+            .set_shape(
+                Vector2 {
+                    x: size.x + 100.,
+                    y: size.y + 100.,
+                },
+                Vector2::default(),
+                0.,
+                None,
+                0.,
+                false,
+            )
+            .unwrap();
+        let cache = crate::ui::painter::TextCache::default();
+        crate::ui::painter::draw_on(pattern.content_surface(), &stage.dev.dwrite, &cache, &Theme::default(), 1., |p| {
+            for i in 0..6 {
+                p.round_rect(
+                    RectF {
+                        x: i as f32 * 100.,
+                        y: 0.,
+                        w: 50.,
+                        h: 40.,
+                    },
+                    0.,
+                    Rgba(0, 180, 250, 255),
+                );
+            }
+        })
+        .unwrap();
+        unsafe {
+            SetWindowPos(
+                bg,
+                Some(stage.hwnd),
+                stage.at.left - 40,
+                stage.at.top - 40,
+                W + 100,
+                H + 100,
+                SWP_SHOWWINDOW | SWP_NOACTIVATE,
+            )
+            .unwrap();
+        }
+        v.set_shape(size, Vector2::default(), 23., None, 0., false).unwrap();
+        let theme = Theme {
+            backdrop: Backdrop::Liquid,
+            ..Theme::default()
+        };
+        v.set_theme(&theme).unwrap();
+        wait(950);
+        let shot = crate::tools::capture::grab(stage.at).unwrap();
+        unsafe {
+            DestroyWindow(bg).unwrap();
+        }
+        assert!(v.rim.is_some());
+        // Only the strip *above* the window has blue stripes. Their
+        // projection should be strong at the rim and absent in the centre.
+        let blue = |x: usize, y: usize| shot.px[(y * 420 + x) * 4] as i32;
+        assert!(blue(85, 2) - blue(135, 2) > 80);
+        assert!((blue(85, 30) - blue(135, 30)).abs() < 30);
+        v.set_theme(&solid(RED)).unwrap();
+        assert!(v.rim.is_none());
+    }
 
     #[test]
     #[ignore = "briefly shows an independent no-activate test window"]
